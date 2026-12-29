@@ -109,6 +109,8 @@ const turboFill = document.getElementById("turboFill");
 const spinLeftBtn = document.getElementById("spinLeftBtn");
 const spinRightBtn = document.getElementById("spinRightBtn");
 const drumStatus = document.getElementById("drumStatus");
+const energyText = document.getElementById("energyText");
+const energyFill = document.getElementById("energyFill");
 const drumPrevBtn = document.getElementById("drumPrevBtn");
 const drumNextBtn = document.getElementById("drumNextBtn");
 const drumCCWBtn = document.getElementById("drumCCWBtn");
@@ -668,6 +670,16 @@ let routeToggle = 0;
 let drumSpeedMult = 1.0;
 let oreFlowMult = 1.0;
 let flowPaused = false;
+
+// Limited energy for rotating density drums
+let drumEnergy = 100;
+const DRUM_MAX_ENERGY = 100;
+
+function updateEnergyUI() {
+  const val = Math.round(drumEnergy);
+  energyText.textContent = val <= 0 ? "Energy: DEPLETED (Recharging...)" : `Energy: ${val} / ${DRUM_MAX_ENERGY}`;
+  energyFill.style.width = `${Math.max(0, Math.min(100, (drumEnergy / DRUM_MAX_ENERGY) * 100))}%`;
+}
 
 function setRouteMode(mode) {
   chuteRouteMode = mode;
@@ -1536,12 +1548,15 @@ function loop(now) {
     updateAugerHoppers(dt * Math.max(0.25, oreFlowMult));
     updateRoutedOres(dt * oreFlowMult);
   }
+  let activelySpinning = false;
   for (let i = 0; i < densityDrums.length; i++) {
     const d = densityDrums[i];
-    if (i === activeDrumIndex && (drumKeys.ccw || drumKeys.cw)) {
+    if (i === activeDrumIndex && (drumKeys.ccw || drumKeys.cw) && drumEnergy > 0) {
+      activelySpinning = true;
       const dir = (drumKeys.cw ? 1 : 0) - (drumKeys.ccw ? 1 : 0);
       d.angle += dir * 3.8 * drumSpeedMult * dt;
       d.vel = dir * 1.6 * drumSpeedMult;
+      drumEnergy = Math.max(0, drumEnergy - 24 * drumSpeedMult * dt);
     } else if (!draggingDrum || i !== activeDrumIndex) {
       d.angle += d.vel * drumSpeedMult * dt;
       // Gently damp high click-spins back to a slow idle turn
@@ -1550,6 +1565,10 @@ function loop(now) {
       }
     }
   }
+  if (!activelySpinning && !draggingDrum) {
+    drumEnergy = Math.min(DRUM_MAX_ENERGY, drumEnergy + 14 * dt);
+  }
+  updateEnergyUI();
   update(dt);
   draw();
   requestAnimationFrame(loop);
@@ -1570,14 +1589,16 @@ canvas.addEventListener("mousedown", (event) => {
 });
 
 window.addEventListener("mousemove", (event) => {
-  if (!draggingDrum || activeDrumIndex < 0) return;
+  if (!draggingDrum || activeDrumIndex < 0 || drumEnergy <= 0) return;
   const pt = getCanvasPoint(event);
   const d = densityDrums[activeDrumIndex];
   const angle = Math.atan2(pt.y - d.y, pt.x - d.x);
   const delta = angle - dragLastAngle;
   d.angle += delta;
   d.vel = delta * 18;
+  drumEnergy = Math.max(0, drumEnergy - Math.abs(delta) * 10);
   dragLastAngle = angle;
+  updateEnergyUI();
 });
 
 window.addEventListener("mouseup", () => {
@@ -1607,8 +1628,12 @@ canvas.addEventListener("click", (event) => {
     const d = densityDrums[i];
     if (Math.hypot(x - d.x, y - d.y) <= d.r + 5) {
       selectDrum(i);
-      d.vel = d.vel >= 0 ? 5.2 : -5.2;
-      spawnParticles(d.x, d.y, d.rim, 6, 70);
+      if (drumEnergy >= 10) {
+        drumEnergy -= 10;
+        d.vel = d.vel >= 0 ? 5.2 : -5.2;
+        spawnParticles(d.x, d.y, d.rim, 6, 70);
+        updateEnergyUI();
+      }
       return;
     }
   }
