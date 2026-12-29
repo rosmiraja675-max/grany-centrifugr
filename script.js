@@ -456,6 +456,107 @@ function update(dt) {
 
 let envTime = 0;
 
+// Silo chamber bounds used for drums and mixed ore particles
+const SILO_CHAMBERS = [
+  { x: 118, y: 22, w: 72, h: 128, fill: 0.72 },
+  { x: 202, y: 38, w: 62, h: 112, fill: 0.56 },
+  { x: W - 264, y: 38, w: 62, h: 112, fill: 0.64 },
+  { x: W - 190, y: 22, w: 72, h: 128, fill: 0.8 },
+];
+
+// Distinct ore types with unique colors and shapes
+const ORE_TYPES = [
+  { name: "Gold", color: "#fbbf24", stroke: "#fef3c7", shape: "diamond" },
+  { name: "Copper", color: "#f97316", stroke: "#ffedd5", shape: "hex" },
+  { name: "Iron", color: "#94a3b8", stroke: "#e2e8f0", shape: "square" },
+  { name: "Cobalt", color: "#38bdf8", stroke: "#e0f2fe", shape: "triangle" },
+  { name: "Quartz", color: "#e879f9", stroke: "#fae8ff", shape: "circle" },
+];
+
+// Seed mixed ore particles inside each silo chamber
+const oreParticles = [];
+SILO_CHAMBERS.forEach((s, siloIndex) => {
+  for (let i = 0; i < 18; i++) {
+    const type = ORE_TYPES[(i + siloIndex) % ORE_TYPES.length];
+    oreParticles.push({
+      siloIndex,
+      x: s.x + 10 + Math.random() * (s.w - 20),
+      y: s.y + 18 + Math.random() * (s.h - 28),
+      vx: (Math.random() - 0.5) * 18,
+      vy: (Math.random() - 0.5) * 14,
+      size: 3.5 + Math.random() * 2.5,
+      angle: Math.random() * Math.PI * 2,
+      spin: (Math.random() - 0.5) * 2.2,
+      type,
+    });
+  }
+});
+
+function updateOreParticles(dt) {
+  for (const p of oreParticles) {
+    const s = SILO_CHAMBERS[p.siloIndex];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.angle += p.spin * dt;
+
+    const pad = p.size + 4;
+    if (p.x < s.x + pad) {
+      p.x = s.x + pad;
+      p.vx = Math.abs(p.vx);
+    } else if (p.x > s.x + s.w - pad) {
+      p.x = s.x + s.w - pad;
+      p.vx = -Math.abs(p.vx);
+    }
+    if (p.y < s.y + pad + 6) {
+      p.y = s.y + pad + 6;
+      p.vy = Math.abs(p.vy);
+    } else if (p.y > s.y + s.h - pad) {
+      p.y = s.y + s.h - pad;
+      p.vy = -Math.abs(p.vy);
+    }
+  }
+}
+
+function drawOreParticles() {
+  for (const p of oreParticles) {
+    const { size, type } = p;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.angle);
+    ctx.fillStyle = type.color;
+    ctx.strokeStyle = type.stroke;
+    ctx.lineWidth = 0.8;
+
+    ctx.beginPath();
+    if (type.shape === "diamond") {
+      ctx.moveTo(0, -size);
+      ctx.lineTo(size * 0.85, 0);
+      ctx.lineTo(0, size);
+      ctx.lineTo(-size * 0.85, 0);
+    } else if (type.shape === "hex") {
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        const hx = Math.cos(a) * size;
+        const hy = Math.sin(a) * size;
+        if (i === 0) ctx.moveTo(hx, hy);
+        else ctx.lineTo(hx, hy);
+      }
+    } else if (type.shape === "square") {
+      ctx.rect(-size * 0.8, -size * 0.8, size * 1.6, size * 1.6);
+    } else if (type.shape === "triangle") {
+      ctx.moveTo(0, -size);
+      ctx.lineTo(size * 0.95, size * 0.8);
+      ctx.lineTo(-size * 0.95, size * 0.8);
+    } else {
+      ctx.arc(0, 0, size * 0.85, 0, Math.PI * 2);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
 // Circular density drums housed inside the 4 upper silo chambers
 const densityDrums = [
   // Silo 1 (leftmost)
@@ -630,6 +731,9 @@ function drawFactoryEnvironment() {
     ctx.lineWidth = 1.5;
     ctx.strokeRect(wx, wy, 18, wh);
   }
+
+  // Mixed ore particles inside the silo chambers
+  drawOreParticles();
 
   // Circular rotatable density drums inside the silo chambers
   drawDensityDrums();
@@ -914,6 +1018,7 @@ function loop(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
   envTime += dt;
+  updateOreParticles(dt);
   for (let i = 0; i < densityDrums.length; i++) {
     const d = densityDrums[i];
     if (i === activeDrumIndex && (drumKeys.ccw || drumKeys.cw)) {
