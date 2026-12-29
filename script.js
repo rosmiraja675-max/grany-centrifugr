@@ -113,6 +113,10 @@ const drumPrevBtn = document.getElementById("drumPrevBtn");
 const drumNextBtn = document.getElementById("drumNextBtn");
 const drumCCWBtn = document.getElementById("drumCCWBtn");
 const drumCWBtn = document.getElementById("drumCWBtn");
+const balanceStatus = document.getElementById("balanceStatus");
+const routeABtn = document.getElementById("routeABtn");
+const routeAutoBtn = document.getElementById("routeAutoBtn");
+const routeBBtn = document.getElementById("routeBBtn");
 const inspectorText = document.getElementById("inspectorText");
 const inspectorActions = document.getElementById("inspectorActions");
 const upgradeBtn = document.getElementById("upgradeBtn");
@@ -505,6 +509,25 @@ const OUTPUT_CHUTES = {
   },
 };
 const routedOres = [];
+let chuteRouteMode = "AUTO"; // "A", "AUTO", or "B"
+let routeToggle = 0;
+
+function setRouteMode(mode) {
+  chuteRouteMode = mode;
+  routeABtn.classList.toggle("primary", mode === "A");
+  routeAutoBtn.classList.toggle("primary", mode === "AUTO");
+  routeBBtn.classList.toggle("primary", mode === "B");
+  if (mode === "A") balanceStatus.textContent = "Mode: Route to CHUTE A";
+  else if (mode === "B") balanceStatus.textContent = "Mode: Route to CHUTE B";
+  else balanceStatus.textContent = "Mode: AUTO (Even Split)";
+}
+
+function chooseTargetChuteKey() {
+  if (chuteRouteMode === "A") return "A";
+  if (chuteRouteMode === "B") return "B";
+  routeToggle = 1 - routeToggle;
+  return routeToggle === 0 ? "A" : "B";
+}
 
 function getChuteForOre(typeName) {
   return typeName === "Cobalt" || typeName === "Quartz" ? OUTPUT_CHUTES.B : OUTPUT_CHUTES.A;
@@ -671,7 +694,7 @@ function updateOreParticles(dt) {
         if (dist <= collector.r - 4) {
           collector.count += 1;
           collector.pulse = 1;
-          const chuteKey = p.type.name === "Cobalt" || p.type.name === "Quartz" ? "B" : "A";
+          const chuteKey = chooseTargetChuteKey();
           routedOres.push({
             sx: collector.x,
             sy: collector.y,
@@ -1473,7 +1496,14 @@ drumCWBtn.addEventListener("mousedown", () => {
 drumCWBtn.addEventListener("mouseup", () => (drumKeys.cw = false));
 drumCWBtn.addEventListener("mouseleave", () => (drumKeys.cw = false));
 
+routeABtn.addEventListener("click", () => setRouteMode("A"));
+routeAutoBtn.addEventListener("click", () => setRouteMode("AUTO"));
+routeBBtn.addEventListener("click", () => setRouteMode("B"));
+
 window.addEventListener("keydown", (e) => {
+  if (e.key === "z" || e.key === "Z") setRouteMode("A");
+  if (e.key === "x" || e.key === "X") setRouteMode("AUTO");
+  if (e.key === "c" || e.key === "C") setRouteMode("B");
   if (e.key === "q" || e.key === "Q" || e.key === "ArrowLeft") state.keys.left = true;
   if (e.key === "e" || e.key === "E" || e.key === "ArrowRight") state.keys.right = true;
   if (e.key === "a" || e.key === "A") {
