@@ -495,6 +495,72 @@ function getCollectorForType(typeName) {
   return COLLECTOR_RINGS.find((c) => c.type.name === typeName);
 }
 
+// Auger hoppers mounted on the left and right terraced grain elevators
+const AUGER_HOPPERS = [
+  { id: "HOPPER L", x: 54, y: 248, passed: 0, activeTimer: 0, phase: 0 },
+  { id: "HOPPER R", x: W - 54, y: 248, passed: 0, activeTimer: 0, phase: 0 },
+];
+
+function updateAugerHoppers(dt) {
+  for (const h of AUGER_HOPPERS) {
+    const speed = h.activeTimer > 0 ? 10 : 2.2;
+    h.phase += dt * speed;
+    if (h.activeTimer > 0) h.activeTimer = Math.max(0, h.activeTimer - dt);
+  }
+}
+
+function drawAugerHoppers() {
+  for (const h of AUGER_HOPPERS) {
+    const isFeeding = h.activeTimer > 0;
+    const statusText = isFeeding ? "FEEDING" : "IDLE";
+    const statusColor = isFeeding ? "#52d1a0" : "#f59e0b";
+
+    ctx.save();
+    ctx.translate(h.x, h.y);
+
+    // Hopper funnel body
+    ctx.beginPath();
+    ctx.moveTo(-26, -18);
+    ctx.lineTo(26, -18);
+    ctx.lineTo(14, 14);
+    ctx.lineTo(-14, 14);
+    ctx.closePath();
+    ctx.fillStyle = "#261d16";
+    ctx.fill();
+    ctx.strokeStyle = isFeeding ? "#52d1a0" : "#6c5038";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Animated rotating auger screw spiral inside hopper
+    ctx.strokeStyle = isFeeding ? "#fde68a" : "#c09b6c";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let x = -18; x <= 18; x += 3) {
+      const yOff = Math.sin(x * 0.45 + h.phase) * 5;
+      if (x === -18) ctx.moveTo(x, -2 + yOff);
+      else ctx.lineTo(x, -2 + yOff);
+    }
+    ctx.stroke();
+
+    // Status LED
+    ctx.beginPath();
+    ctx.arc(-20, -26, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = statusColor;
+    ctx.fill();
+
+    // Status label & pass-through count
+    ctx.fillStyle = "#fff3d6";
+    ctx.font = "bold 8px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(h.id, 3, -24);
+    ctx.fillStyle = statusColor;
+    ctx.font = "bold 7.5px Segoe UI, sans-serif";
+    ctx.fillText(`${statusText} (${h.passed})`, 0, 26);
+
+    ctx.restore();
+  }
+}
+
 // Two computing output chutes: Chute A (Heavy: Gold/Copper/Iron), Chute B (Light: Cobalt/Quartz)
 const OUTPUT_CHUTES = {
   A: {
@@ -744,6 +810,10 @@ function updateOreParticles(dt) {
 
           if (Math.abs(d.vel) > 1.6 && Math.random() < dt * 0.9) {
             p.separated = true;
+            const hopper = p.siloIndex < 2 ? AUGER_HOPPERS[0] : AUGER_HOPPERS[1];
+            hopper.passed += 1;
+            hopper.activeTimer = 0.9;
+            spawnParticles(hopper.x, hopper.y + 8, p.type.color, 3, 50);
           }
         }
       }
@@ -1009,6 +1079,7 @@ function drawFactoryEnvironment() {
   // ===== Terraced Grain Elevators (left & right stepped shafts) =====
   drawTerracedElevator(26, 70, 56, 360, 1);
   drawTerracedElevator(W - 82, 70, 56, 360, -1);
+  drawAugerHoppers();
 
   // ===== Industrial Machinery (overhead pipes & spinning gears) =====
   // Horizontal feed pipes linking silos to center
@@ -1306,6 +1377,7 @@ function loop(now) {
   lastTime = now;
   envTime += dt;
   updateOreParticles(dt);
+  updateAugerHoppers(dt);
   updateRoutedOres(dt);
   for (let i = 0; i < densityDrums.length; i++) {
     const d = densityDrums[i];
