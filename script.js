@@ -781,8 +781,14 @@ function updateRoutedOres(dt) {
       const drainInterval = ch.overloaded ? 1.35 : 0.75;
       if (ch.drainTimer >= drainInterval) {
         ch.drainTimer = 0;
-        ch.load = Math.max(0, ch.load - 1);
-        ch.outCount += 1;
+        chute.load = Math.max(0, ch.load - 1);
+        chute.outCount += 1;
+        // Score: balanced throughput bonus when neither chute is overloaded
+        const diff = Math.abs(OUTPUT_CHUTES.A.outCount - OUTPUT_CHUTES.B.outCount);
+        const hoppersClear = AUGER_HOPPERS.every((h) => !h.clogged);
+        if (!OUTPUT_CHUTES.A.overloaded && !OUTPUT_CHUTES.B.overloaded && diff <= 4) {
+          state.score += hoppersClear ? 8 : 4;
+        }
         if (ch.overloaded && ch.load <= ch.maxLoad - 2) {
           ch.overloaded = false;
         }
@@ -954,6 +960,9 @@ function updateOreParticles(dt) {
         if (dist <= collector.r - 4) {
           collector.count += 1;
           collector.pulse = 1;
+          // Score: correct ore separation + efficient energy usage bonus
+          const energyBonus = drumEnergy >= 50 ? 5 : 0;
+          state.score += 10 + energyBonus;
           const chuteKey = chooseTargetChuteKey();
           routedOres.push({
             sx: collector.x,
@@ -1015,6 +1024,7 @@ function updateOreParticles(dt) {
               if (hopper.load >= hopper.maxLoad) {
                 hopper.clogged = true;
                 hopper.clogTimer = 4.0;
+                state.score = Math.max(0, state.score - 15);
                 spawnParticles(hopper.x, hopper.y, "#ef4444", 10, 95);
               } else {
                 spawnParticles(hopper.x, hopper.y + 8, p.type.color, 3, 50);
