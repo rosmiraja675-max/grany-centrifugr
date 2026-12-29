@@ -108,6 +108,11 @@ const turboBtn = document.getElementById("turboBtn");
 const turboFill = document.getElementById("turboFill");
 const spinLeftBtn = document.getElementById("spinLeftBtn");
 const spinRightBtn = document.getElementById("spinRightBtn");
+const drumStatus = document.getElementById("drumStatus");
+const drumPrevBtn = document.getElementById("drumPrevBtn");
+const drumNextBtn = document.getElementById("drumNextBtn");
+const drumCCWBtn = document.getElementById("drumCCWBtn");
+const drumCWBtn = document.getElementById("drumCWBtn");
 const inspectorText = document.getElementById("inspectorText");
 const inspectorActions = document.getElementById("inspectorActions");
 const upgradeBtn = document.getElementById("upgradeBtn");
@@ -467,6 +472,25 @@ const densityDrums = [
   { x: W - 154, y: 118, r: 19, angle: 1.4, vel: 0.28, color: "#991b1b", rim: "#f87171", label: "FN", spokes: 4 },
 ];
 let activeDrumIndex = -1;
+const drumKeys = { ccw: false, cw: false };
+let draggingDrum = false;
+let dragLastAngle = 0;
+
+function selectDrum(index) {
+  if (densityDrums.length === 0) return;
+  activeDrumIndex = (index + densityDrums.length) % densityDrums.length;
+  const d = densityDrums[activeDrumIndex];
+  const siloNum = Math.floor(activeDrumIndex / 2) + 1;
+  drumStatus.textContent = `Selected: Silo ${siloNum} — Drum ${activeDrumIndex + 1} (${d.label})`;
+}
+
+function getCanvasPoint(event) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: (event.clientX - rect.left) * (W / rect.width),
+    y: (event.clientY - rect.top) * (H / rect.height),
+  };
+}
 
 function drawDensityDrums() {
   for (let i = 0; i < densityDrums.length; i++) {
@@ -890,11 +914,18 @@ function loop(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
   envTime += dt;
-  for (const d of densityDrums) {
-    d.angle += d.vel * dt;
-    // Gently damp high click-spins back to a slow idle turn
-    if (Math.abs(d.vel) > 0.45) {
-      d.vel *= Math.pow(0.28, dt);
+  for (let i = 0; i < densityDrums.length; i++) {
+    const d = densityDrums[i];
+    if (i === activeDrumIndex && (drumKeys.ccw || drumKeys.cw)) {
+      const dir = (drumKeys.cw ? 1 : 0) - (drumKeys.ccw ? 1 : 0);
+      d.angle += dir * 3.8 * dt;
+      d.vel = dir * 1.6;
+    } else if (!draggingDrum || i !== activeDrumIndex) {
+      d.angle += d.vel * dt;
+      // Gently damp high click-spins back to a slow idle turn
+      if (Math.abs(d.vel) > 0.45) {
+        d.vel *= Math.pow(0.28, dt);
+      }
     }
   }
   update(dt);
@@ -902,17 +933,58 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
+// Mouse drag & wheel rotation for density drums
+canvas.addEventListener("mousedown", (event) => {
+  const pt = getCanvasPoint(event);
+  for (let i = 0; i < densityDrums.length; i++) {
+    const d = densityDrums[i];
+    if (Math.hypot(pt.x - d.x, pt.y - d.y) <= d.r + 6) {
+      selectDrum(i);
+      draggingDrum = true;
+      dragLastAngle = Math.atan2(pt.y - d.y, pt.x - d.x);
+      return;
+    }
+  }
+});
+
+window.addEventListener("mousemove", (event) => {
+  if (!draggingDrum || activeDrumIndex < 0) return;
+  const pt = getCanvasPoint(event);
+  const d = densityDrums[activeDrumIndex];
+  const angle = Math.atan2(pt.y - d.y, pt.x - d.x);
+  const delta = angle - dragLastAngle;
+  d.angle += delta;
+  d.vel = delta * 18;
+  dragLastAngle = angle;
+});
+
+window.addEventListener("mouseup", () => {
+  draggingDrum = false;
+});
+
+canvas.addEventListener("wheel", (event) => {
+  if (activeDrumIndex < 0) return;
+  const pt = getCanvasPoint(event);
+  const d = densityDrums[activeDrumIndex];
+  if (Math.hypot(pt.x - d.x, pt.y - d.y) <= d.r + 18) {
+    event.preventDefault();
+    const nudge = Math.sign(event.deltaY) * 0.35;
+    d.angle += nudge;
+    d.vel = nudge * 6;
+  }
+}, { passive: false });
+
 // Event listeners
 canvas.addEventListener("click", (event) => {
-  const rect = canvas.getBoundingClientRect();
-  const x = (event.clientX - rect.left) * (W / rect.width);
-  const y = (event.clientY - rect.top) * (H / rect.height);
+  const pt = getCanvasPoint(event);
+  const x = pt.x;
+  const y = pt.y;
 
-  // Check if a density drum inside the silo chambers was clicked to rotate it
+  // Check if a density drum inside the silo chambers was clicked to select & spin it
   for (let i = 0; i < densityDrums.length; i++) {
     const d = densityDrums[i];
     if (Math.hypot(x - d.x, y - d.y) <= d.r + 5) {
-      activeDrumIndex = i;
+      selectDrum(i);
       d.vel = d.vel >= 0 ? 5.2 : -5.2;
       spawnParticles(d.x, d.y, d.rim, 6, 70);
       return;
@@ -1010,9 +1082,47 @@ spinRightBtn.addEventListener("mousedown", () => (state.keys.right = true));
 spinRightBtn.addEventListener("mouseup", () => (state.keys.right = false));
 spinRightBtn.addEventListener("mouseleave", () => (state.keys.right = false));
 
+drumPrevBtn.addEventListener("click", () => {
+  selectDrum(activeDrumIndex < 0 ? 0 : activeDrumIndex - 1);
+});
+drumNextBtn.addEventListener("click", () => {
+  selectDrum(activeDrumIndex < 0 ? 0 : activeDrumIndex + 1);
+});
+
+drumCCWBtn.addEventListener("mousedown", () => {
+  if (activeDrumIndex < 0) selectDrum(0);
+  drumKeys.ccw = true;
+});
+drumCCWBtn.addEventListener("mouseup", () => (drumKeys.ccw = false));
+drumCCWBtn.addEventListener("mouseleave", () => (drumKeys.ccw = false));
+
+drumCWBtn.addEventListener("mousedown", () => {
+  if (activeDrumIndex < 0) selectDrum(0);
+  drumKeys.cw = true;
+});
+drumCWBtn.addEventListener("mouseup", () => (drumKeys.cw = false));
+drumCWBtn.addEventListener("mouseleave", () => (drumKeys.cw = false));
+
 window.addEventListener("keydown", (e) => {
   if (e.key === "q" || e.key === "Q" || e.key === "ArrowLeft") state.keys.left = true;
   if (e.key === "e" || e.key === "E" || e.key === "ArrowRight") state.keys.right = true;
+  if (e.key === "a" || e.key === "A") {
+    if (activeDrumIndex < 0) selectDrum(0);
+    drumKeys.ccw = true;
+  }
+  if (e.key === "d" || e.key === "D") {
+    if (activeDrumIndex < 0) selectDrum(0);
+    drumKeys.cw = true;
+  }
+  if (e.key >= "1" && e.key <= "8") {
+    selectDrum(Number(e.key) - 1);
+  }
+  if (e.key === "[") {
+    selectDrum(activeDrumIndex < 0 ? 0 : activeDrumIndex - 1);
+  }
+  if (e.key === "]") {
+    selectDrum(activeDrumIndex < 0 ? 0 : activeDrumIndex + 1);
+  }
   if (e.code === "Space") {
     e.preventDefault();
     triggerTurboSpin();
@@ -1022,6 +1132,8 @@ window.addEventListener("keydown", (e) => {
 window.addEventListener("keyup", (e) => {
   if (e.key === "q" || e.key === "Q" || e.key === "ArrowLeft") state.keys.left = false;
   if (e.key === "e" || e.key === "E" || e.key === "ArrowRight") state.keys.right = false;
+  if (e.key === "a" || e.key === "A") drumKeys.ccw = false;
+  if (e.key === "d" || e.key === "D") drumKeys.cw = false;
 });
 
 updateHUD();
