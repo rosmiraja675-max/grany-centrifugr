@@ -98,6 +98,11 @@ const coinsEl = document.getElementById("coins");
 const hpEl = document.getElementById("hp");
 const waveEl = document.getElementById("wave");
 const scoreEl = document.getElementById("score");
+const timerEl = document.getElementById("timer");
+const hudEnergyEl = document.getElementById("hudEnergy");
+const hudOreEl = document.getElementById("hudOre");
+const hudChutesEl = document.getElementById("hudChutes");
+const hudHoppersEl = document.getElementById("hudHoppers");
 const waveBtn = document.getElementById("waveBtn");
 const pauseBtn = document.getElementById("pauseBtn");
 const startBtn = document.getElementById("startBtn");
@@ -679,6 +684,26 @@ let flowPaused = false;
 // Limited energy for rotating density drums
 let drumEnergy = 100;
 const DRUM_MAX_ENERGY = 100;
+let countdownTime = 120; // 2:00 countdown timer
+
+function formatTime(sec) {
+  const s = Math.max(0, Math.ceil(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+}
+
+function updateTopHUDExtras() {
+  if (timerEl) timerEl.textContent = formatTime(countdownTime);
+  if (hudEnergyEl) hudEnergyEl.textContent = `${Math.round(drumEnergy)}`;
+  if (hudOreEl) hudOreEl.textContent = `${oreParticles.length}`;
+  if (hudChutesEl) hudChutesEl.textContent = `${OUTPUT_CHUTES.A.outCount}/${OUTPUT_CHUTES.B.outCount}`;
+  if (hudHoppersEl) {
+    const clogged = AUGER_HOPPERS.filter((h) => h.clogged).length;
+    hudHoppersEl.textContent = clogged > 0 ? `CLOG(${clogged})` : "OK";
+    hudHoppersEl.style.color = clogged > 0 ? "#ef4444" : "#52d1a0";
+  }
+}
 
 function updateEnergyUI() {
   const val = Math.round(drumEnergy);
@@ -1647,6 +1672,13 @@ function loop(now) {
     drumEnergy = Math.min(DRUM_MAX_ENERGY, drumEnergy + 14 * dt);
   }
   updateEnergyUI();
+  if (state.running && !state.paused && !state.gameOver) {
+    countdownTime = Math.max(0, countdownTime - dt);
+    if (countdownTime <= 0) {
+      endGame();
+    }
+  }
+  updateTopHUDExtras();
   updateObjectivesUI();
   update(dt);
   draw();
@@ -1678,6 +1710,13 @@ window.addEventListener("mousemove", (event) => {
   drumEnergy = Math.max(0, drumEnergy - Math.abs(delta) * 10);
   dragLastAngle = angle;
   updateEnergyUI();
+  if (state.running && !state.paused && !state.gameOver) {
+    countdownTime = Math.max(0, countdownTime - dt);
+    if (countdownTime <= 0) {
+      endGame();
+    }
+  }
+  updateTopHUDExtras();
   updateObjectivesUI();
 });
 
@@ -1713,6 +1752,13 @@ canvas.addEventListener("click", (event) => {
         d.vel = d.vel >= 0 ? 5.2 : -5.2;
         spawnParticles(d.x, d.y, d.rim, 6, 70);
         updateEnergyUI();
+  if (state.running && !state.paused && !state.gameOver) {
+    countdownTime = Math.max(0, countdownTime - dt);
+    if (countdownTime <= 0) {
+      endGame();
+    }
+  }
+  updateTopHUDExtras();
   updateObjectivesUI();
       }
       return;
