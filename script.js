@@ -493,8 +493,16 @@ function getCollectorForType(typeName) {
 
 // Two computing output chutes: Chute A (Heavy: Gold/Copper/Iron), Chute B (Light: Cobalt/Quartz)
 const OUTPUT_CHUTES = {
-  A: { x: 150, y: H - 96, side: -1, label: "CHUTE A", sub: "HEAVY ORE", count: 0, pulse: 0, color: "#f59e0b" },
-  B: { x: W - 150, y: H - 96, side: 1, label: "CHUTE B", sub: "LIGHT ORE", count: 0, pulse: 0, color: "#38bdf8" },
+  A: {
+    x: 150, y: H - 96, side: -1, label: "CHUTE A", sub: "HEAVY ORE",
+    inCount: 0, outCount: 0, load: 0, maxLoad: 8, drainTimer: 0, overloaded: false,
+    pulse: 0, color: "#f59e0b",
+  },
+  B: {
+    x: W - 150, y: H - 96, side: 1, label: "CHUTE B", sub: "LIGHT ORE",
+    inCount: 0, outCount: 0, load: 0, maxLoad: 8, drainTimer: 0, overloaded: false,
+    pulse: 0, color: "#38bdf8",
+  },
 };
 const routedOres = [];
 
@@ -503,8 +511,24 @@ function getChuteForOre(typeName) {
 }
 
 function updateRoutedOres(dt) {
-  if (OUTPUT_CHUTES.A.pulse > 0) OUTPUT_CHUTES.A.pulse = Math.max(0, OUTPUT_CHUTES.A.pulse - dt * 3);
-  if (OUTPUT_CHUTES.B.pulse > 0) OUTPUT_CHUTES.B.pulse = Math.max(0, OUTPUT_CHUTES.B.pulse - dt * 3);
+  for (const key of ["A", "B"]) {
+    const ch = OUTPUT_CHUTES[key];
+    if (ch.pulse > 0) ch.pulse = Math.max(0, ch.pulse - dt * 3);
+
+    // Steady chute discharge (slower when overloaded)
+    if (ch.load > 0) {
+      ch.drainTimer += dt;
+      const drainInterval = ch.overloaded ? 1.35 : 0.75;
+      if (ch.drainTimer >= drainInterval) {
+        ch.drainTimer = 0;
+        ch.load = Math.max(0, ch.load - 1);
+        ch.outCount += 1;
+        if (ch.overloaded && ch.load <= ch.maxLoad - 2) {
+          ch.overloaded = false;
+        }
+      }
+    }
+  }
 
   for (let i = routedOres.length - 1; i >= 0; i--) {
     const r = routedOres[i];
@@ -521,9 +545,13 @@ function updateRoutedOres(dt) {
     r.y = inv * inv * r.sy + 2 * inv * p * my + p * p * ty;
 
     if (p >= 1) {
-      chute.count += 1;
+      chute.inCount += 1;
+      chute.load += 1;
+      if (chute.load >= chute.maxLoad) {
+        chute.overloaded = true;
+      }
       chute.pulse = 1;
-      spawnParticles(tx, ty, r.color, 5, 70);
+      spawnParticles(tx, ty, chute.overloaded ? "#ef4444" : r.color, 5, 70);
       routedOres.splice(i, 1);
     }
   }
@@ -1061,7 +1089,9 @@ function drawGear(cx, cy, radius, teeth, angle, color) {
 }
 
 function drawOutputChute(chute) {
-  const { x: cx, y, side, label, sub, count, pulse, color } = chute;
+  const { x: cx, y, side, label, sub, inCount, outCount, load, maxLoad, overloaded, pulse, color } = chute;
+  const activeColor = overloaded ? "#ef4444" : color;
+  const loadPct = Math.min(1, load / maxLoad);
   ctx.save();
   // Angled metal funnel
   ctx.beginPath();
@@ -1076,16 +1106,16 @@ function drawOutputChute(chute) {
   cg.addColorStop(1, "#0d0a08");
   ctx.fillStyle = cg;
   ctx.fill();
-  ctx.strokeStyle = pulse > 0 ? color : "#5e4632";
-  ctx.lineWidth = pulse > 0 ? 3.5 : 2.5;
+  ctx.strokeStyle = overloaded || pulse > 0 ? activeColor : "#5e4632";
+  ctx.lineWidth = overloaded || pulse > 0 ? 3.5 : 2.5;
   ctx.stroke();
 
   // Flowing grain/ore stream inside chute
-  ctx.strokeStyle = color;
+  ctx.strokeStyle = activeColor;
   ctx.globalAlpha = 0.45 + pulse * 0.4;
   ctx.lineWidth = 4;
   ctx.setLineDash([8, 10]);
-  ctx.lineDashOffset = -envTime * 55;
+  ctx.lineDashOffset = -envTime * (overloaded ? 20 : 55);
   ctx.beginPath();
   ctx.moveTo(cx, y + 8);
   ctx.lineTo(cx + side * 12, H);
@@ -1093,16 +1123,26 @@ function drawOutputChute(chute) {
   ctx.setLineDash([]);
   ctx.globalAlpha = 1;
 
-  // Computing header bar with live count
-  ctx.fillStyle = color;
-  ctx.fillRect(cx - 50, y - 6, 100, 7);
-  ctx.fillStyle = "#fff3d6";
-  ctx.font = "bold 9px Segoe UI, sans-serif";
+  // Throughput load bar
+  const barW = 92;
+  const barX = cx - barW / 2;
+  const barY = y - 10;
+  ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+  ctx.fillRect(barX, barY, barW, 6);
+  ctx.fillStyle = overloaded ? "#ef4444" : loadPct > 0.7 ? "#f97316" : activeColor;
+  ctx.fillRect(barX, barY, barW * loadPct, 6);
+  ctx.strokeStyle = "rgba(255, 243, 214, 0.35)";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(barX, barY, barW, 6);
+
+  // Computing header text with live IN / OUT / load
   ctx.textAlign = "center";
-  ctx.fillText(`${label}: ${count}`, cx, y - 14);
-  ctx.fillStyle = color;
+  ctx.fillStyle = overloaded ? "#fca5a5" : "#fff3d6";
+  ctx.font = "bold 9px Segoe UI, sans-serif";
+  ctx.fillText(overloaded ? `${label} OVERLOAD!` : `${label}  IN:${inCount} OUT:${outCount}`, cx, y - 18);
+  ctx.fillStyle = activeColor;
   ctx.font = "bold 8px Segoe UI, sans-serif";
-  ctx.fillText(sub, cx, y - 24);
+  ctx.fillText(`${sub} (${load}/${maxLoad})`, cx, y - 28);
   ctx.restore();
 }
 
