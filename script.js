@@ -451,6 +451,89 @@ function update(dt) {
 
 let envTime = 0;
 
+// Circular density drums housed inside the 4 upper silo chambers
+const densityDrums = [
+  // Silo 1 (leftmost)
+  { x: 154, y: 66, r: 22, angle: 0, vel: 0.35, color: "#d97706", rim: "#fde68a", label: "HD", spokes: 6 },
+  { x: 154, y: 118, r: 19, angle: 0.6, vel: -0.25, color: "#b45309", rim: "#fdba74", label: "MD", spokes: 4 },
+  // Silo 2
+  { x: 233, y: 78, r: 20, angle: 0.2, vel: 0.2, color: "#64748b", rim: "#cbd5e1", label: "LD", spokes: 5 },
+  { x: 233, y: 124, r: 17, angle: 1.1, vel: -0.3, color: "#475569", rim: "#94a3b8", label: "FN", spokes: 3 },
+  // Silo 3
+  { x: W - 233, y: 78, r: 20, angle: 0.4, vel: -0.22, color: "#0d9488", rim: "#99f6e4", label: "MD", spokes: 5 },
+  { x: W - 233, y: 124, r: 17, angle: 0.9, vel: 0.3, color: "#0f766e", rim: "#5eead4", label: "HD", spokes: 6 },
+  // Silo 4 (rightmost)
+  { x: W - 154, y: 66, r: 22, angle: 0.3, vel: -0.32, color: "#dc2626", rim: "#fca5a5", label: "XH", spokes: 8 },
+  { x: W - 154, y: 118, r: 19, angle: 1.4, vel: 0.28, color: "#991b1b", rim: "#f87171", label: "FN", spokes: 4 },
+];
+let activeDrumIndex = -1;
+
+function drawDensityDrums() {
+  for (let i = 0; i < densityDrums.length; i++) {
+    const d = densityDrums[i];
+    const isActive = i === activeDrumIndex;
+
+    ctx.save();
+    ctx.translate(d.x, d.y);
+
+    // Subtle selection halo
+    if (isActive) {
+      ctx.beginPath();
+      ctx.arc(0, 0, d.r + 5, 0, Math.PI * 2);
+      ctx.strokeStyle = "#fff3d6";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    ctx.rotate(d.angle);
+
+    // Outer drum casing
+    ctx.beginPath();
+    ctx.arc(0, 0, d.r, 0, Math.PI * 2);
+    ctx.fillStyle = d.color;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = d.rim;
+    ctx.stroke();
+
+    // Inner concentric density ring
+    ctx.beginPath();
+    ctx.arc(0, 0, d.r * 0.68, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(15, 10, 8, 0.55)";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Distinguishing spokes / vanes
+    ctx.strokeStyle = "rgba(255, 243, 214, 0.72)";
+    ctx.lineWidth = 2;
+    for (let s = 0; s < d.spokes; s++) {
+      const a = (s * Math.PI * 2) / d.spokes;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 6, Math.sin(a) * 6);
+      ctx.lineTo(Math.cos(a) * (d.r - 3), Math.sin(a) * (d.r - 3));
+      ctx.stroke();
+    }
+
+    // Center hub
+    ctx.beginPath();
+    ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#16110e";
+    ctx.fill();
+    ctx.strokeStyle = d.rim;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Density code label
+    ctx.fillStyle = "#fff3d6";
+    ctx.font = "bold 7px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(d.label, 0, 0.5);
+
+    ctx.restore();
+  }
+}
+
 function drawFactoryEnvironment() {
   // Base dark industrial floor gradient
   const bg = ctx.createRadialGradient(CX, CY, 40, CX, CY, Math.max(W, H) * 0.65);
@@ -523,6 +606,9 @@ function drawFactoryEnvironment() {
     ctx.lineWidth = 1.5;
     ctx.strokeRect(wx, wy, 18, wh);
   }
+
+  // Circular rotatable density drums inside the silo chambers
+  drawDensityDrums();
 
   // ===== Terraced Grain Elevators (left & right stepped shafts) =====
   drawTerracedElevator(26, 70, 56, 360, 1);
@@ -804,6 +890,13 @@ function loop(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
   envTime += dt;
+  for (const d of densityDrums) {
+    d.angle += d.vel * dt;
+    // Gently damp high click-spins back to a slow idle turn
+    if (Math.abs(d.vel) > 0.45) {
+      d.vel *= Math.pow(0.28, dt);
+    }
+  }
   update(dt);
   draw();
   requestAnimationFrame(loop);
@@ -811,10 +904,22 @@ function loop(now) {
 
 // Event listeners
 canvas.addEventListener("click", (event) => {
-  if (!state.running || state.gameOver) return;
   const rect = canvas.getBoundingClientRect();
   const x = (event.clientX - rect.left) * (W / rect.width);
   const y = (event.clientY - rect.top) * (H / rect.height);
+
+  // Check if a density drum inside the silo chambers was clicked to rotate it
+  for (let i = 0; i < densityDrums.length; i++) {
+    const d = densityDrums[i];
+    if (Math.hypot(x - d.x, y - d.y) <= d.r + 5) {
+      activeDrumIndex = i;
+      d.vel = d.vel >= 0 ? 5.2 : -5.2;
+      spawnParticles(d.x, d.y, d.rim, 6, 70);
+      return;
+    }
+  }
+
+  if (!state.running || state.gameOver) return;
 
   for (let i = 0; i < SLOT_COUNT; i++) {
     const pos = getSlotPos(i);
