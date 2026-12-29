@@ -354,11 +354,24 @@ function triggerTurboSpin() {
   updateHUD();
 }
 
-function endGame() {
+function winGame() {
+  if (state.gameOver) return;
   state.gameOver = true;
   state.running = false;
-  overlayTitle.textContent = "Kettle Tipped!";
-  overlayText.textContent = `You reached Wave ${state.wave} with a score of ${state.score}. Give the centrifuge another spin!`;
+  overlayTitle.textContent = "Victory! Factory Mastered";
+  overlayText.textContent = `You completed all objectives across Stage ${currentStage} with a score of ${state.score}!`;
+  startBtn.textContent = "Play Again";
+  overlay.classList.remove("hidden");
+  updateHUD();
+}
+
+function endGame(reason) {
+  state.gameOver = true;
+  state.running = false;
+  overlayTitle.textContent = "System Shutdown!";
+  overlayText.textContent = reason
+    ? `${reason} — Reached Stage ${currentStage}, Score: ${state.score}.`
+    : `You reached Wave ${state.wave} with a score of ${state.score}. Give the centrifuge another spin!`;
   startBtn.textContent = "Play Again";
   overlay.classList.remove("hidden");
   updateHUD();
@@ -765,12 +778,25 @@ function updateObjectivesUI() {
     : "✓ Hoppers: CLEAR";
   objHoppers.style.borderColor = cloggedCount === 0 ? "#52d1a0" : "#ef4444";
 
-  // Unlock next stage when current stage objectives are completed
-  if (sepDone && balanced && cloggedCount === 0 && currentStage < 5 && maxUnlockedStage <= currentStage) {
-    maxUnlockedStage = currentStage + 1;
-    state.coins += 50;
-    spawnParticles(CX, CY, "#52d1a0", 24, 180);
-    updateStageUI();
+  // Unlock next stage or trigger victory when all objectives are completed
+  if (sepDone && balanced && cloggedCount === 0) {
+    if (currentStage >= 5 && state.running && !state.gameOver) {
+      winGame();
+    } else if (currentStage < 5 && maxUnlockedStage <= currentStage) {
+      maxUnlockedStage = currentStage + 1;
+      state.coins += 50;
+      spawnParticles(CX, CY, "#52d1a0", 24, 180);
+      updateStageUI();
+    }
+  }
+
+  // Losing condition: simultaneous dual chute overload or dual hopper clog
+  if (state.running && !state.gameOver) {
+    if (OUTPUT_CHUTES.A.overloaded && OUTPUT_CHUTES.B.overloaded) {
+      endGame("Both output chutes overloaded");
+    } else if (cloggedCount >= 2) {
+      endGame("Both auger hoppers clogged");
+    }
   }
 }
 
