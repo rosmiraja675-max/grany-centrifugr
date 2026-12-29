@@ -491,6 +491,74 @@ function getCollectorForType(typeName) {
   return COLLECTOR_RINGS.find((c) => c.type.name === typeName);
 }
 
+// Two computing output chutes: Chute A (Heavy: Gold/Copper/Iron), Chute B (Light: Cobalt/Quartz)
+const OUTPUT_CHUTES = {
+  A: { x: 150, y: H - 96, side: -1, label: "CHUTE A", sub: "HEAVY ORE", count: 0, pulse: 0, color: "#f59e0b" },
+  B: { x: W - 150, y: H - 96, side: 1, label: "CHUTE B", sub: "LIGHT ORE", count: 0, pulse: 0, color: "#38bdf8" },
+};
+const routedOres = [];
+
+function getChuteForOre(typeName) {
+  return typeName === "Cobalt" || typeName === "Quartz" ? OUTPUT_CHUTES.B : OUTPUT_CHUTES.A;
+}
+
+function updateRoutedOres(dt) {
+  if (OUTPUT_CHUTES.A.pulse > 0) OUTPUT_CHUTES.A.pulse = Math.max(0, OUTPUT_CHUTES.A.pulse - dt * 3);
+  if (OUTPUT_CHUTES.B.pulse > 0) OUTPUT_CHUTES.B.pulse = Math.max(0, OUTPUT_CHUTES.B.pulse - dt * 3);
+
+  for (let i = routedOres.length - 1; i >= 0; i--) {
+    const r = routedOres[i];
+    const chute = OUTPUT_CHUTES[r.chuteKey];
+    r.t += dt * 1.15;
+    const tx = chute.x;
+    const ty = chute.y + 18;
+    const p = Math.min(1, r.t);
+    // Smooth quadratic arc toward the target output chute
+    const mx = (r.sx + tx) / 2;
+    const my = Math.min(r.sy, ty) - 24;
+    const inv = 1 - p;
+    r.x = inv * inv * r.sx + 2 * inv * p * mx + p * p * tx;
+    r.y = inv * inv * r.sy + 2 * inv * p * my + p * p * ty;
+
+    if (p >= 1) {
+      chute.count += 1;
+      chute.pulse = 1;
+      spawnParticles(tx, ty, r.color, 5, 70);
+      routedOres.splice(i, 1);
+    }
+  }
+}
+
+function drawRoutedOres() {
+  // Subtle routing guide lines from each collector ring to its assigned chute
+  ctx.save();
+  ctx.setLineDash([4, 8]);
+  ctx.lineWidth = 1.25;
+  for (const c of COLLECTOR_RINGS) {
+    const chute = getChuteForOre(c.type.name);
+    ctx.strokeStyle = chute.color;
+    ctx.globalAlpha = 0.18;
+    ctx.beginPath();
+    ctx.moveTo(c.x, c.y);
+    ctx.lineTo(chute.x, chute.y + 12);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Draw moving routed ore packets
+  for (const r of routedOres) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = r.color;
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "#fff3d6";
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
 function drawCollectorRings() {
   for (const c of COLLECTOR_RINGS) {
     ctx.save();
@@ -575,6 +643,16 @@ function updateOreParticles(dt) {
         if (dist <= collector.r - 4) {
           collector.count += 1;
           collector.pulse = 1;
+          const chuteKey = p.type.name === "Cobalt" || p.type.name === "Quartz" ? "B" : "A";
+          routedOres.push({
+            sx: collector.x,
+            sy: collector.y,
+            x: collector.x,
+            y: collector.y,
+            t: 0,
+            chuteKey,
+            color: collector.type.color,
+          });
           spawnParticles(collector.x, collector.y, collector.type.color, 4, 65);
           // Respawn a fresh particle back inside its silo chamber
           p.separated = false;
@@ -907,8 +985,9 @@ function drawFactoryEnvironment() {
   drawGear(W - 138, 326, 18, 6, envTime * 0.95, "rgba(245, 185, 66, 0.18)");
 
   // ===== Two Output Chutes (bottom-left & bottom-right) =====
-  drawOutputChute(150, H - 96, -1);
-  drawOutputChute(W - 150, H - 96, 1);
+  drawOutputChute(OUTPUT_CHUTES.A);
+  drawOutputChute(OUTPUT_CHUTES.B);
+  drawRoutedOres();
 
   // Catwalk / platform rim
   ctx.strokeStyle = "rgba(245, 185, 66, 0.16)";
@@ -981,7 +1060,8 @@ function drawGear(cx, cy, radius, teeth, angle, color) {
   ctx.restore();
 }
 
-function drawOutputChute(cx, y, side) {
+function drawOutputChute(chute) {
+  const { x: cx, y, side, label, sub, count, pulse, color } = chute;
   ctx.save();
   // Angled metal funnel
   ctx.beginPath();
@@ -996,12 +1076,13 @@ function drawOutputChute(cx, y, side) {
   cg.addColorStop(1, "#0d0a08");
   ctx.fillStyle = cg;
   ctx.fill();
-  ctx.strokeStyle = "#5e4632";
-  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = pulse > 0 ? color : "#5e4632";
+  ctx.lineWidth = pulse > 0 ? 3.5 : 2.5;
   ctx.stroke();
 
-  // Flowing grain stream inside chute
-  ctx.strokeStyle = "rgba(245, 185, 66, 0.5)";
+  // Flowing grain/ore stream inside chute
+  ctx.strokeStyle = color;
+  ctx.globalAlpha = 0.45 + pulse * 0.4;
   ctx.lineWidth = 4;
   ctx.setLineDash([8, 10]);
   ctx.lineDashOffset = -envTime * 55;
@@ -1010,14 +1091,18 @@ function drawOutputChute(cx, y, side) {
   ctx.lineTo(cx + side * 12, H);
   ctx.stroke();
   ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
 
-  // Warning lip
-  ctx.fillStyle = "#f59e0b";
-  ctx.fillRect(cx - 48, y - 6, 96, 7);
-  ctx.fillStyle = "#1a120b";
+  // Computing header bar with live count
+  ctx.fillStyle = color;
+  ctx.fillRect(cx - 50, y - 6, 100, 7);
+  ctx.fillStyle = "#fff3d6";
   ctx.font = "bold 9px Segoe UI, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText(side === -1 ? "CHUTE A" : "CHUTE B", cx, y - 12);
+  ctx.fillText(`${label}: ${count}`, cx, y - 14);
+  ctx.fillStyle = color;
+  ctx.font = "bold 8px Segoe UI, sans-serif";
+  ctx.fillText(sub, cx, y - 24);
   ctx.restore();
 }
 
@@ -1158,6 +1243,7 @@ function loop(now) {
   lastTime = now;
   envTime += dt;
   updateOreParticles(dt);
+  updateRoutedOres(dt);
   for (let i = 0; i < densityDrums.length; i++) {
     const d = densityDrums[i];
     if (i === activeDrumIndex && (drumKeys.ccw || drumKeys.cw)) {
