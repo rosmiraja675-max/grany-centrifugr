@@ -449,15 +449,235 @@ function update(dt) {
   updateHUD();
 }
 
+let envTime = 0;
+
+function drawFactoryEnvironment() {
+  // Base dark industrial floor gradient
+  const bg = ctx.createRadialGradient(CX, CY, 40, CX, CY, Math.max(W, H) * 0.65);
+  bg.addColorStop(0, "#241b16");
+  bg.addColorStop(0.55, "#16110e");
+  bg.addColorStop(1, "#0b0807");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle steel floor grating
+  ctx.strokeStyle = "rgba(217, 155, 58, 0.045)";
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= W; x += 38) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, H);
+    ctx.stroke();
+  }
+  for (let y = 0; y <= H; y += 38) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+    ctx.stroke();
+  }
+
+  // ===== Upper Silo Chambers (left & right background bays) =====
+  const silos = [
+    { x: 118, y: 22, w: 72, h: 128, fill: 0.72 },
+    { x: 202, y: 38, w: 62, h: 112, fill: 0.56 },
+    { x: W - 264, y: 38, w: 62, h: 112, fill: 0.64 },
+    { x: W - 190, y: 22, w: 72, h: 128, fill: 0.8 },
+  ];
+
+  for (const s of silos) {
+    // Cylindrical body
+    const sg = ctx.createLinearGradient(s.x, 0, s.x + s.w, 0);
+    sg.addColorStop(0, "#120d0a");
+    sg.addColorStop(0.35, "#2d221b");
+    sg.addColorStop(0.7, "#1a1410");
+    sg.addColorStop(1, "#0c0907");
+    ctx.fillStyle = sg;
+    ctx.fillRect(s.x, s.y, s.w, s.h);
+    ctx.strokeStyle = "#4b3828";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(s.x, s.y, s.w, s.h);
+
+    // Conical cap
+    ctx.beginPath();
+    ctx.moveTo(s.x - 4, s.y);
+    ctx.lineTo(s.x + s.w / 2, s.y - 16);
+    ctx.lineTo(s.x + s.w + 4, s.y);
+    ctx.closePath();
+    ctx.fillStyle = "#2b2019";
+    ctx.fill();
+    ctx.stroke();
+
+    // Grain level sight glass
+    const wx = s.x + s.w / 2 - 9;
+    const wy = s.y + 18;
+    const wh = s.h - 36;
+    ctx.fillStyle = "#0a0706";
+    ctx.fillRect(wx, wy, 18, wh);
+    const grainH = wh * s.fill;
+    const gg = ctx.createLinearGradient(0, wy + wh - grainH, 0, wy + wh);
+    gg.addColorStop(0, "#f5b942");
+    gg.addColorStop(1, "#b45309");
+    ctx.fillStyle = gg;
+    ctx.fillRect(wx + 2, wy + wh - grainH, 14, grainH);
+    ctx.strokeStyle = "#5c4430";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(wx, wy, 18, wh);
+  }
+
+  // ===== Terraced Grain Elevators (left & right stepped shafts) =====
+  drawTerracedElevator(26, 70, 56, 360, 1);
+  drawTerracedElevator(W - 82, 70, 56, 360, -1);
+
+  // ===== Industrial Machinery (overhead pipes & spinning gears) =====
+  // Horizontal feed pipes linking silos to center
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = "#2d231c";
+  ctx.beginPath();
+  ctx.moveTo(82, 118);
+  ctx.lineTo(290, 118);
+  ctx.moveTo(W - 82, 118);
+  ctx.lineTo(W - 290, 118);
+  ctx.stroke();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "rgba(245, 185, 66, 0.28)";
+  ctx.beginPath();
+  ctx.moveTo(82, 114);
+  ctx.lineTo(290, 114);
+  ctx.moveTo(W - 82, 114);
+  ctx.lineTo(W - 290, 114);
+  ctx.stroke();
+
+  // Ambient rotating gears in corners
+  drawGear(106, 290, 26, 8, envTime * 0.65, "rgba(217, 155, 58, 0.22)");
+  drawGear(138, 326, 18, 6, -envTime * 0.95, "rgba(245, 185, 66, 0.18)");
+  drawGear(W - 106, 290, 26, 8, -envTime * 0.65, "rgba(217, 155, 58, 0.22)");
+  drawGear(W - 138, 326, 18, 6, envTime * 0.95, "rgba(245, 185, 66, 0.18)");
+
+  // ===== Two Output Chutes (bottom-left & bottom-right) =====
+  drawOutputChute(150, H - 96, -1);
+  drawOutputChute(W - 150, H - 96, 1);
+
+  // Catwalk / platform rim
+  ctx.strokeStyle = "rgba(245, 185, 66, 0.16)";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(10, 10, W - 20, H - 20);
+}
+
+function drawTerracedElevator(x, y, w, h, dir) {
+  // Stepped terraces framing the elevator shaft
+  ctx.fillStyle = "#1c1511";
+  ctx.strokeStyle = "#4b3828";
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 3; i++) {
+    const stepW = w + i * 14;
+    const stepX = dir === 1 ? x : x - i * 14;
+    const stepY = y + i * 115;
+    const stepH = h - i * 115;
+    ctx.fillRect(stepX, stepY, stepW, stepH);
+    ctx.strokeRect(stepX, stepY, stepW, stepH);
+  }
+
+  // Central bucket belt
+  const beltX = x + w / 2 - 11;
+  ctx.fillStyle = "#0b0806";
+  ctx.fillRect(beltX, y + 10, 22, h - 20);
+
+  // Moving grain buckets
+  const spacing = 34;
+  const offset = (envTime * 36 * dir) % spacing;
+  for (let by = y + 12; by < y + h - 24; by += spacing) {
+    const bucketY = by + (dir === 1 ? -offset : offset);
+    if (bucketY < y + 10 || bucketY > y + h - 22) continue;
+    ctx.fillStyle = "#7c5223";
+    ctx.fillRect(beltX + 3, bucketY, 16, 11);
+    ctx.fillStyle = "#f5b942";
+    ctx.fillRect(beltX + 4, bucketY, 14, 4);
+  }
+
+  // Top pulley head
+  ctx.beginPath();
+  ctx.arc(x + w / 2, y + 10, 14, 0, Math.PI * 2);
+  ctx.fillStyle = "#2b2019";
+  ctx.fill();
+  ctx.strokeStyle = "#f5b942";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+
+function drawGear(cx, cy, radius, teeth, angle, color) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(angle);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (let i = 0; i < teeth * 2; i++) {
+    const a = (i * Math.PI) / teeth;
+    const r = i % 2 === 0 ? radius : radius - 6;
+    const px = Math.cos(a) * r;
+    const py = Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(0, 0, radius * 0.42, 0, Math.PI * 2);
+  ctx.fillStyle = "#16110e";
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawOutputChute(cx, y, side) {
+  ctx.save();
+  // Angled metal funnel
+  ctx.beginPath();
+  ctx.moveTo(cx - 46, y);
+  ctx.lineTo(cx + 46, y);
+  ctx.lineTo(cx + side * 12 + 24, H);
+  ctx.lineTo(cx + side * 12 - 24, H);
+  ctx.closePath();
+  const cg = ctx.createLinearGradient(cx - 40, y, cx + 40, H);
+  cg.addColorStop(0, "#2f241c");
+  cg.addColorStop(0.5, "#1b1410");
+  cg.addColorStop(1, "#0d0a08");
+  ctx.fillStyle = cg;
+  ctx.fill();
+  ctx.strokeStyle = "#5e4632";
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  // Flowing grain stream inside chute
+  ctx.strokeStyle = "rgba(245, 185, 66, 0.5)";
+  ctx.lineWidth = 4;
+  ctx.setLineDash([8, 10]);
+  ctx.lineDashOffset = -envTime * 55;
+  ctx.beginPath();
+  ctx.moveTo(cx, y + 8);
+  ctx.lineTo(cx + side * 12, H);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Warning lip
+  ctx.fillStyle = "#f59e0b";
+  ctx.fillRect(cx - 48, y - 6, 96, 7);
+  ctx.fillStyle = "#1a120b";
+  ctx.font = "bold 9px Segoe UI, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(side === -1 ? "CHUTE A" : "CHUTE B", cx, y - 12);
+  ctx.restore();
+}
+
 function draw() {
   ctx.clearRect(0, 0, W, H);
+  drawFactoryEnvironment();
 
   // Subtle radial grid
   ctx.save();
   for (let r = 80; r <= 360; r += 70) {
     ctx.beginPath();
     ctx.arc(CX, CY, r, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(185, 168, 201, 0.08)";
+    ctx.strokeStyle = "rgba(245, 185, 66, 0.08)";
     ctx.lineWidth = 1;
     ctx.stroke();
   }
@@ -583,6 +803,7 @@ let lastTime = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
+  envTime += dt;
   update(dt);
   draw();
   requestAnimationFrame(loop);
