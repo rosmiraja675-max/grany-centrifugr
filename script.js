@@ -244,6 +244,37 @@ function startGame() {
   state.particles = [];
   state.pulseRings = [];
 
+  // Reset factory systems cleanly on restart / Play Again
+  drumEnergy = DRUM_MAX_ENERGY;
+  countdownTime = 120;
+  currentStage = 1;
+  routedOres.length = 0;
+  for (const key of ["A", "B"]) {
+    const ch = OUTPUT_CHUTES[key];
+    ch.inCount = 0;
+    ch.outCount = 0;
+    ch.load = 0;
+    ch.drainTimer = 0;
+    ch.overloaded = false;
+    ch.pulse = 0;
+  }
+  for (const h of AUGER_HOPPERS) {
+    h.passed = 0;
+    h.load = 0;
+    h.drainTimer = 0;
+    h.activeTimer = 0;
+    h.clogged = false;
+    h.clogTimer = 0;
+  }
+  for (const c of COLLECTOR_RINGS) {
+    c.count = 0;
+    c.pulse = 0;
+  }
+  updateStageUI();
+  updateEnergyUI();
+  updateTopHUDExtras();
+  updateObjectivesUI();
+
   // Place one starter Teacup Tosser so action begins quickly
   state.slots[0] = { type: "teacup", level: 1, cooldown: 0 };
 
