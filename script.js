@@ -125,6 +125,9 @@ const oreFlowSlider = document.getElementById("oreFlowSlider");
 const oreFlowVal = document.getElementById("oreFlowVal");
 const flowToggleBtn = document.getElementById("flowToggleBtn");
 const clearHoppersBtn = document.getElementById("clearHoppersBtn");
+const objSeparate = document.getElementById("objSeparate");
+const objBalance = document.getElementById("objBalance");
+const objHoppers = document.getElementById("objHoppers");
 const inspectorText = document.getElementById("inspectorText");
 const inspectorActions = document.getElementById("inspectorActions");
 const upgradeBtn = document.getElementById("upgradeBtn");
@@ -679,6 +682,32 @@ function updateEnergyUI() {
   const val = Math.round(drumEnergy);
   energyText.textContent = val <= 0 ? "Energy: DEPLETED (Recharging...)" : `Energy: ${val} / ${DRUM_MAX_ENERGY}`;
   energyFill.style.width = `${Math.max(0, Math.min(100, (drumEnergy / DRUM_MAX_ENERGY) * 100))}%`;
+}
+
+function updateObjectivesUI() {
+  const totalSeparated = COLLECTOR_RINGS.reduce((sum, c) => sum + c.count, 0);
+  const sepTarget = 15 + state.wave * 5;
+  const sepDone = totalSeparated >= sepTarget;
+  objSeparate.textContent = sepDone
+    ? `✓ Separate Ores: ${totalSeparated} / ${sepTarget}`
+    : `Separate Ores: ${totalSeparated} / ${sepTarget}`;
+  objSeparate.style.borderColor = sepDone ? "#52d1a0" : "";
+
+  const diff = Math.abs(OUTPUT_CHUTES.A.outCount - OUTPUT_CHUTES.B.outCount);
+  const anyOverload = OUTPUT_CHUTES.A.overloaded || OUTPUT_CHUTES.B.overloaded;
+  const balanced = !anyOverload && diff <= 4;
+  objBalance.textContent = anyOverload
+    ? `⚠ Chute OVERLOAD! (Δ ${diff})`
+    : balanced
+    ? `✓ Balance Chutes: OK (Δ ${diff})`
+    : `⚠ Unbalanced Chutes (Δ ${diff})`;
+  objBalance.style.borderColor = balanced ? "#52d1a0" : "#ef4444";
+
+  const cloggedCount = AUGER_HOPPERS.filter((h) => h.clogged).length;
+  objHoppers.textContent = cloggedCount > 0
+    ? `⚠ Hoppers: ${cloggedCount} CLOGGED`
+    : "✓ Hoppers: CLEAR";
+  objHoppers.style.borderColor = cloggedCount === 0 ? "#52d1a0" : "#ef4444";
 }
 
 function setRouteMode(mode) {
@@ -1569,6 +1598,7 @@ function loop(now) {
     drumEnergy = Math.min(DRUM_MAX_ENERGY, drumEnergy + 14 * dt);
   }
   updateEnergyUI();
+  updateObjectivesUI();
   update(dt);
   draw();
   requestAnimationFrame(loop);
@@ -1599,6 +1629,7 @@ window.addEventListener("mousemove", (event) => {
   drumEnergy = Math.max(0, drumEnergy - Math.abs(delta) * 10);
   dragLastAngle = angle;
   updateEnergyUI();
+  updateObjectivesUI();
 });
 
 window.addEventListener("mouseup", () => {
@@ -1633,6 +1664,7 @@ canvas.addEventListener("click", (event) => {
         d.vel = d.vel >= 0 ? 5.2 : -5.2;
         spawnParticles(d.x, d.y, d.rim, 6, 70);
         updateEnergyUI();
+  updateObjectivesUI();
       }
       return;
     }
