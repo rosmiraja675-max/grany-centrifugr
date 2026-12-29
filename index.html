@@ -3,14 +3,60 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Grany Centifure</title>
+  <title>GRANNY CENTIFUGRE</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <!-- Full-screen Home Screen -->
+  <section id="homeScreen" class="home-screen">
+    <div class="factory-bg" aria-hidden="true">
+      <div class="factory-glow"></div>
+      <div class="factory-silos">
+        <div class="silo silo-1"></div>
+        <div class="silo silo-2"></div>
+        <div class="silo silo-3"></div>
+        <div class="silo silo-4"></div>
+      </div>
+      <div class="factory-beams"></div>
+      <div class="factory-gear gear-lg"></div>
+      <div class="factory-gear gear-sm"></div>
+      <div class="grain-dust"></div>
+    </div>
+
+    <div class="home-content">
+      <span class="home-badge">Industrial Defense Strategy</span>
+      <h1 class="home-title">GRANNY<br /><span>CENTIFUGRE</span></h1>
+      <p class="home-tagline">
+        Command the iron centrifuge inside the midnight grain mill.
+        Rotate your defenses, crush incoming waves, and guard the core.
+      </p>
+
+      <div class="home-buttons">
+        <button id="homePlayBtn" class="home-btn primary">Play Game</button>
+        <button id="homeInstructionsBtn" class="home-btn secondary">Instructions</button>
+      </div>
+    </div>
+
+    <!-- Instructions Modal -->
+    <div id="instructionsModal" class="instructions-modal hidden" role="dialog" aria-modal="true" aria-labelledby="instructionsTitle">
+      <div class="instructions-card">
+        <h2 id="instructionsTitle">How to Play</h2>
+        <ul class="instructions-list">
+          <li><strong>Build Turrets:</strong> Select a turret from the right panel, then click any <code>+</code> slot on the spinning ring.</li>
+          <li><strong>Upgrade &amp; Sell:</strong> Click an occupied slot to boost its damage &amp; range or sell it for coins.</li>
+          <li><strong>Rotate the Ring:</strong> Hold <code>Q</code> / <code>E</code> (or arrow keys / buttons) to spin your strongest turrets toward incoming pests.</li>
+          <li><strong>Turbo Spin:</strong> Press <code>Space</code> to fire a centrifugal shockwave that knocks nearby enemies back and damages them.</li>
+          <li><strong>Defend the Kettle:</strong> Don't let enemies reach the center! Each breach costs 1 Kettle HP.</li>
+        </ul>
+        <button id="closeInstructionsBtn" class="home-btn primary">Back to Home</button>
+      </div>
+    </div>
+  </section>
+
   <div class="app">
     <header class="hud">
       <div class="brand">
-        <h1>Grany Centifure</h1>
+        <h1>GRANNY CENTIFUGRE</h1>
         <span class="subtitle">Spin &amp; Defend the Kettle</span>
       </div>
 

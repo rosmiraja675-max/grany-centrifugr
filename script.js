@@ -89,6 +89,11 @@ const state = {
 };
 
 // UI elements
+const homeScreen = document.getElementById("homeScreen");
+const homePlayBtn = document.getElementById("homePlayBtn");
+const homeInstructionsBtn = document.getElementById("homeInstructionsBtn");
+const instructionsModal = document.getElementById("instructionsModal");
+const closeInstructionsBtn = document.getElementById("closeInstructionsBtn");
 const coinsEl = document.getElementById("coins");
 const hpEl = document.getElementById("hp");
 const waveEl = document.getElementById("wave");
@@ -641,6 +646,25 @@ sellBtn.addEventListener("click", () => {
   state.slots[idx] = null;
   state.selectedSlotIndex = -1;
   updateHUD();
+});
+
+homePlayBtn.addEventListener("click", () => {
+  homeScreen.classList.add("hidden");
+  startGame();
+});
+
+homeInstructionsBtn.addEventListener("click", () => {
+  instructionsModal.classList.remove("hidden");
+});
+
+closeInstructionsBtn.addEventListener("click", () => {
+  instructionsModal.classList.add("hidden");
+});
+
+instructionsModal.addEventListener("click", (e) => {
+  if (e.target === instructionsModal) {
+    instructionsModal.classList.add("hidden");
+  }
 });
 
 startBtn.addEventListener("click", startGame);
