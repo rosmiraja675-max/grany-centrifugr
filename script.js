@@ -784,6 +784,29 @@ function updateOreParticles(dt) {
   for (const p of oreParticles) {
     const s = SILO_CHAMBERS[p.siloIndex];
 
+    // If transferring between connected silo chambers through the centrifuge
+    if (p.transferring) {
+      const targetSilo = SILO_CHAMBERS[p.targetSilo];
+      const tx = targetSilo.x + targetSilo.w / 2;
+      const ty = targetSilo.y + targetSilo.h / 2;
+      const dx = tx - p.x;
+      const dy = ty - p.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const speed = 185;
+      p.vx += ((dx / dist) * speed - p.vx) * 6 * dt;
+      p.vy += ((dy / dist) * speed - p.vy) * 6 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.angle += p.spin * dt;
+      if (dist < 18) {
+        p.siloIndex = p.targetSilo;
+        p.transferring = false;
+        p.targetSilo = -1;
+        spawnParticles(p.x, p.y, p.type.color, 3, 45);
+      }
+      continue;
+    }
+
     // If separated, steer smoothly toward the matching outer collector ring
     if (p.separated) {
       const collector = getCollectorForType(p.type.name);
@@ -849,7 +872,10 @@ function updateOreParticles(dt) {
           p.vx += (dx / dist) * push * dt;
           p.vy += (dy / dist) * push * dt;
 
-          if (Math.abs(d.vel) > 1.6 && Math.random() < dt * 0.9) {
+          if (Math.abs(d.vel) > 1.2 && Math.random() < dt * 0.45) {
+            p.transferring = true;
+            p.targetSilo = (p.siloIndex + 1) % SILO_CHAMBERS.length;
+          } else if (Math.abs(d.vel) > 1.6 && Math.random() < dt * 0.9) {
             const hopper = p.siloIndex < 2 ? AUGER_HOPPERS[0] : AUGER_HOPPERS[1];
             if (!hopper.clogged) {
               p.separated = true;
@@ -1116,6 +1142,23 @@ function drawFactoryEnvironment() {
     ctx.lineWidth = 1.5;
     ctx.strokeRect(wx, wy, 18, wh);
   }
+
+  // Inter-silo transfer ducts connecting all 4 chambers through the centrifuge
+  ctx.save();
+  ctx.strokeStyle = "rgba(245, 185, 66, 0.25)";
+  ctx.lineWidth = 4;
+  ctx.setLineDash([7, 9]);
+  ctx.lineDashOffset = -envTime * 34;
+  ctx.beginPath();
+  for (let i = 0; i < SILO_CHAMBERS.length; i++) {
+    const a = SILO_CHAMBERS[i];
+    const b = SILO_CHAMBERS[(i + 1) % SILO_CHAMBERS.length];
+    ctx.moveTo(a.x + a.w / 2, a.y + a.h / 2);
+    ctx.lineTo(b.x + b.w / 2, b.y + b.h / 2);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
 
   // Outer color-coded collector rings
   drawCollectorRings();
