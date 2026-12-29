@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Grany Centifure</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="hud">
+      <div class="brand">
+        <h1>Grany Centifure</h1>
+        <span class="subtitle">Spin &amp; Defend the Kettle</span>
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <span class="label">Coins</span>
+          <span class="value" id="coins">120</span>
+        </div>
+        <div class="stat">
+          <span class="label">Kettle HP</span>
+          <span class="value" id="hp">10</span>
+        </div>
+        <div class="stat">
+          <span class="label">Wave</span>
+          <span class="value" id="wave">1</span>
+        </div>
+        <div class="stat">
+          <span class="label">Score</span>
+          <span class="value" id="score">0</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="waveBtn" class="btn primary">Start Wave</button>
+        <button id="pauseBtn" class="btn">Pause</button>
+      </div>
+    </header>
+
+    <main class="arena-wrap">
+      <div class="canvas-container">
+        <canvas id="gameCanvas" width="760" height="580"></canvas>
+
+        <div id="overlay" class="overlay">
+          <div class="overlay-card">
+            <h2 id="overlayTitle">Grany Centifure</h2>
+            <p id="overlayText">
+              Place turrets on the 8 slots around Granny's spinning centrifuge ring.
+              Rotate the ring to line up your shots and unleash Turbo Spin to fling pests back!
+            </p>
+            <div class="overlay-keys">
+              <span><strong>Click Slot:</strong> Build / Upgrade</span>
+              <span><strong>Q / E:</strong> Rotate Ring</span>
+              <span><strong>Space:</strong> Turbo Spin</span>
+            </div>
+            <button id="startBtn" class="btn primary large">Play Game</button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="panel">
+        <section class="panel-block">
+          <h3>Turrets</h3>
+          <div class="turret-list" id="turretList">
+            <button class="turret-card selected" data-type="teacup">
+              <div class="turret-icon teacup"></div>
+              <div class="turret-info">
+                <div class="turret-name">Teacup Tosser</div>
+                <div class="turret-meta">Fast • 30g</div>
+              </div>
+            </button>
+
+            <button class="turret-card" data-type="sugar">
+              <div class="turret-icon sugar"></div>
+              <div class="turret-info">
+                <div class="turret-name">Sugar Mortar</div>
+                <div class="turret-meta">Splash • 50g</div>
+              </div>
+            </button>
+
+            <button class="turret-card" data-type="yarn">
+              <div class="turret-icon yarn"></div>
+              <div class="turret-info">
+                <div class="turret-name">Yarn Spinner</div>
+                <div class="turret-meta">Slow • 45g</div>
+              </div>
+            </button>
+
+            <button class="turret-card" data-type="steam">
+              <div class="turret-icon steam"></div>
+              <div class="turret-info">
+                <div class="turret-name">Steam Whistle</div>
+                <div class="turret-meta">Beam • 75g</div>
+              </div>
+            </button>
+          </div>
+        </section>
+
+        <section class="panel-block">
+          <h3>Centrifuge</h3>
+          <div class="spin-controls">
+            <button id="spinLeftBtn" class="btn">↺ Left (Q)</button>
+            <button id="spinRightBtn" class="btn">Right (E) ↻</button>
+          </div>
+          <button id="turboBtn" class="btn accent full">
+            Turbo Spin (Space)
+          </button>
+          <div class="cooldown-bar">
+            <div id="turboFill" class="cooldown-fill"></div>
+          </div>
+        </section>
+
+        <section class="panel-block slot-inspector" id="slotInspector">
+          <h3>Selected Slot</h3>
+          <p class="hint" id="inspectorText">Click a slot on the ring to build or upgrade.</p>
+          <div class="inspector-actions" id="inspectorActions" hidden>
+            <button id="upgradeBtn" class="btn primary full">Upgrade</button>
+            <button id="sellBtn" class="btn danger full">Sell</button>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
