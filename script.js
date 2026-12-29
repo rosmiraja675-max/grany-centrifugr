@@ -240,8 +240,58 @@ function startGame() {
   updateHUD();
 }
 
+const EXTRA_ORE_TYPES = [
+  { name: "Titanium", color: "#a3e635", stroke: "#ecfccb", shape: "hex" },
+  { name: "Obsidian", color: "#a855f7", stroke: "#f3e8ff", shape: "square" },
+];
+let routingChallengeText = "Wave 1: Keep Chute A & B balanced";
+
+function applyWaveChallenge() {
+  // Unlock additional density ore types on higher waves
+  if (state.wave >= 2 && !ORE_TYPES.some((t) => t.name === "Titanium")) {
+    ORE_TYPES.push(EXTRA_ORE_TYPES[0]);
+  }
+  if (state.wave >= 3 && !ORE_TYPES.some((t) => t.name === "Obsidian")) {
+    ORE_TYPES.push(EXTRA_ORE_TYPES[1]);
+  }
+
+  // Increase mixed ore quantities inside silo chambers (capped for smooth FPS)
+  const addCount = Math.min(8, Math.max(0, 140 - oreParticles.length));
+  for (let i = 0; i < addCount; i++) {
+    const siloIndex = i % SILO_CHAMBERS.length;
+    const s = SILO_CHAMBERS[siloIndex];
+    const type = ORE_TYPES[(oreParticles.length + i) % ORE_TYPES.length];
+    oreParticles.push({
+      siloIndex,
+      x: s.x + 10 + Math.random() * (s.w - 20),
+      y: s.y + 18 + Math.random() * (s.h - 28),
+      vx: (Math.random() - 0.5) * 20,
+      vy: (Math.random() - 0.5) * 16,
+      size: 3.5 + Math.random() * 2.5,
+      angle: Math.random() * Math.PI * 2,
+      spin: (Math.random() - 0.5) * 2.4,
+      separated: false,
+      transferring: false,
+      targetSilo: -1,
+      type,
+    });
+  }
+
+  // Update routing challenge requirement for this wave
+  if (state.wave === 1) {
+    routingChallengeText = "Wave 1: Balance Chute A & B (AUTO)";
+  } else if (state.wave % 3 === 2) {
+    routingChallengeText = `Wave ${state.wave}: +Titanium! Favor CHUTE A (Z) & avoid overload`;
+  } else if (state.wave % 3 === 0) {
+    routingChallengeText = `Wave ${state.wave}: +Obsidian! Favor CHUTE B (C) & clear clogs`;
+  } else {
+    routingChallengeText = `Wave ${state.wave}: High Ore Volume! Alternate A/B rapidly`;
+  }
+}
+
 function startWave() {
   if (state.waveActive || state.gameOver) return;
+  applyWaveChallenge();
   const count = 6 + state.wave * 3;
   state.spawnQueue = [];
   for (let i = 0; i < count; i++) {
@@ -1208,6 +1258,18 @@ function drawFactoryEnvironment() {
   ctx.strokeStyle = "rgba(245, 185, 66, 0.16)";
   ctx.lineWidth = 3;
   ctx.strokeRect(10, 10, W - 20, H - 20);
+
+  // Subtle active routing challenge banner
+  ctx.fillStyle = "rgba(18, 13, 10, 0.72)";
+  ctx.fillRect(CX - 175, 14, 350, 22);
+  ctx.strokeStyle = "rgba(245, 185, 66, 0.35)";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(CX - 175, 14, 350, 22);
+  ctx.fillStyle = "#fde68a";
+  ctx.font = "bold 10px Segoe UI, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(routingChallengeText, CX, 25);
 }
 
 function drawTerracedElevator(x, y, w, h, dir) {
