@@ -497,23 +497,47 @@ function getCollectorForType(typeName) {
 
 // Auger hoppers mounted on the left and right terraced grain elevators
 const AUGER_HOPPERS = [
-  { id: "HOPPER L", x: 54, y: 248, passed: 0, activeTimer: 0, phase: 0 },
-  { id: "HOPPER R", x: W - 54, y: 248, passed: 0, activeTimer: 0, phase: 0 },
+  { id: "HOPPER L", x: 54, y: 248, passed: 0, load: 0, maxLoad: 6, drainTimer: 0, activeTimer: 0, clogged: false, clogTimer: 0, phase: 0 },
+  { id: "HOPPER R", x: W - 54, y: 248, passed: 0, load: 0, maxLoad: 6, drainTimer: 0, activeTimer: 0, clogged: false, clogTimer: 0, phase: 0 },
 ];
 
 function updateAugerHoppers(dt) {
   for (const h of AUGER_HOPPERS) {
+    if (h.clogged) {
+      h.clogTimer -= dt;
+      if (h.clogTimer <= 0) {
+        h.clogged = false;
+        h.clogTimer = 0;
+        h.load = 0;
+      }
+      continue; // Temporarily stop auger rotation while clogged
+    }
+
     const speed = h.activeTimer > 0 ? 10 : 2.2;
     h.phase += dt * speed;
     if (h.activeTimer > 0) h.activeTimer = Math.max(0, h.activeTimer - dt);
+
+    // Gradually clear accumulated ore load
+    if (h.load > 0) {
+      h.drainTimer += dt;
+      if (h.drainTimer >= 1.1) {
+        h.drainTimer = 0;
+        h.load = Math.max(0, h.load - 1);
+      }
+    }
   }
 }
 
 function drawAugerHoppers() {
   for (const h of AUGER_HOPPERS) {
-    const isFeeding = h.activeTimer > 0;
-    const statusText = isFeeding ? "FEEDING" : "IDLE";
-    const statusColor = isFeeding ? "#52d1a0" : "#f59e0b";
+    const isClogged = h.clogged;
+    const isFeeding = !isClogged && h.activeTimer > 0;
+    const statusText = isClogged
+      ? `CLOGGED! ${h.clogTimer.toFixed(1)}s`
+      : isFeeding
+      ? "FEEDING"
+      : "IDLE";
+    const statusColor = isClogged ? "#ef4444" : isFeeding ? "#52d1a0" : "#f59e0b";
 
     ctx.save();
     ctx.translate(h.x, h.y);
@@ -525,14 +549,14 @@ function drawAugerHoppers() {
     ctx.lineTo(14, 14);
     ctx.lineTo(-14, 14);
     ctx.closePath();
-    ctx.fillStyle = "#261d16";
+    ctx.fillStyle = isClogged ? "#3b1515" : "#261d16";
     ctx.fill();
-    ctx.strokeStyle = isFeeding ? "#52d1a0" : "#6c5038";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = statusColor;
+    ctx.lineWidth = isClogged ? 3 : 2;
     ctx.stroke();
 
-    // Animated rotating auger screw spiral inside hopper
-    ctx.strokeStyle = isFeeding ? "#fde68a" : "#c09b6c";
+    // Animated rotating auger screw spiral inside hopper (frozen when clogged)
+    ctx.strokeStyle = isClogged ? "#fca5a5" : isFeeding ? "#fde68a" : "#c09b6c";
     ctx.lineWidth = 2;
     ctx.beginPath();
     for (let x = -18; x <= 18; x += 3) {
@@ -548,14 +572,22 @@ function drawAugerHoppers() {
     ctx.fillStyle = statusColor;
     ctx.fill();
 
-    // Status label & pass-through count
+    // Status label, pass-through count & load bar
     ctx.fillStyle = "#fff3d6";
     ctx.font = "bold 8px Segoe UI, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(h.id, 3, -24);
+
+    // Mini load bar
+    const bw = 44;
+    ctx.fillStyle = "rgba(0,0,0,0.65)";
+    ctx.fillRect(-bw / 2, 16, bw, 4);
+    ctx.fillStyle = statusColor;
+    ctx.fillRect(-bw / 2, 16, bw * Math.min(1, h.load / h.maxLoad), 4);
+
     ctx.fillStyle = statusColor;
     ctx.font = "bold 7.5px Segoe UI, sans-serif";
-    ctx.fillText(`${statusText} (${h.passed})`, 0, 26);
+    ctx.fillText(isClogged ? statusText : `${statusText} (${h.passed})`, 0, 29);
 
     ctx.restore();
   }
@@ -809,11 +841,20 @@ function updateOreParticles(dt) {
           p.vy += (dy / dist) * push * dt;
 
           if (Math.abs(d.vel) > 1.6 && Math.random() < dt * 0.9) {
-            p.separated = true;
             const hopper = p.siloIndex < 2 ? AUGER_HOPPERS[0] : AUGER_HOPPERS[1];
-            hopper.passed += 1;
-            hopper.activeTimer = 0.9;
-            spawnParticles(hopper.x, hopper.y + 8, p.type.color, 3, 50);
+            if (!hopper.clogged) {
+              p.separated = true;
+              hopper.passed += 1;
+              hopper.load += 1;
+              hopper.activeTimer = 0.9;
+              if (hopper.load >= hopper.maxLoad) {
+                hopper.clogged = true;
+                hopper.clogTimer = 4.0;
+                spawnParticles(hopper.x, hopper.y, "#ef4444", 10, 95);
+              } else {
+                spawnParticles(hopper.x, hopper.y + 8, p.type.color, 3, 50);
+              }
+            }
           }
         }
       }
