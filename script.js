@@ -473,6 +473,63 @@ const ORE_TYPES = [
   { name: "Quartz", color: "#e879f9", stroke: "#fae8ff", shape: "circle" },
 ];
 
+// Outer collector rings positioned around the centrifuge perimeter
+const COLLECTOR_RADIUS = 238;
+const COLLECTOR_RINGS = ORE_TYPES.map((type, idx) => {
+  const angle = -Math.PI / 2 + (idx * Math.PI * 2) / ORE_TYPES.length;
+  return {
+    type,
+    x: CX + Math.cos(angle) * COLLECTOR_RADIUS,
+    y: CY + Math.sin(angle) * COLLECTOR_RADIUS,
+    r: 26,
+    count: 0,
+    pulse: 0,
+  };
+});
+
+function getCollectorForType(typeName) {
+  return COLLECTOR_RINGS.find((c) => c.type.name === typeName);
+}
+
+function drawCollectorRings() {
+  for (const c of COLLECTOR_RINGS) {
+    ctx.save();
+    ctx.translate(c.x, c.y);
+
+    // Soft outer glow ring matching the ore type
+    const glowR = c.r + 4 + c.pulse * 8;
+    ctx.beginPath();
+    ctx.arc(0, 0, glowR, 0, Math.PI * 2);
+    ctx.strokeStyle = c.type.color;
+    ctx.globalAlpha = 0.25 + c.pulse * 0.45;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // Collector basin
+    ctx.beginPath();
+    ctx.arc(0, 0, c.r, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(18, 13, 10, 0.85)";
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = c.type.color;
+    ctx.stroke();
+
+    // Label & count
+    ctx.fillStyle = c.type.stroke;
+    ctx.font = "bold 8px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(c.type.name.toUpperCase(), 0, -6);
+
+    ctx.fillStyle = c.type.color;
+    ctx.font = "bold 11px Segoe UI, sans-serif";
+    ctx.fillText(String(c.count), 0, 7);
+
+    ctx.restore();
+  }
+}
+
 // Seed mixed ore particles inside each silo chamber
 const oreParticles = [];
 SILO_CHAMBERS.forEach((s, siloIndex) => {
@@ -487,14 +544,48 @@ SILO_CHAMBERS.forEach((s, siloIndex) => {
       size: 3.5 + Math.random() * 2.5,
       angle: Math.random() * Math.PI * 2,
       spin: (Math.random() - 0.5) * 2.2,
+      separated: false,
       type,
     });
   }
 });
 
 function updateOreParticles(dt) {
+  for (const c of COLLECTOR_RINGS) {
+    if (c.pulse > 0) c.pulse = Math.max(0, c.pulse - dt * 2.8);
+  }
+
   for (const p of oreParticles) {
     const s = SILO_CHAMBERS[p.siloIndex];
+
+    // If separated, steer smoothly toward the matching outer collector ring
+    if (p.separated) {
+      const collector = getCollectorForType(p.type.name);
+      if (collector) {
+        const dx = collector.x - p.x;
+        const dy = collector.y - p.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const speed = 155;
+        p.vx += ((dx / dist) * speed - p.vx) * 6 * dt;
+        p.vy += ((dy / dist) * speed - p.vy) * 6 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.angle += p.spin * dt;
+
+        if (dist <= collector.r - 4) {
+          collector.count += 1;
+          collector.pulse = 1;
+          spawnParticles(collector.x, collector.y, collector.type.color, 4, 65);
+          // Respawn a fresh particle back inside its silo chamber
+          p.separated = false;
+          p.x = s.x + 12 + Math.random() * (s.w - 24);
+          p.y = s.y + 20 + Math.random() * (s.h - 32);
+          p.vx = (Math.random() - 0.5) * 18;
+          p.vy = (Math.random() - 0.5) * 14;
+        }
+      }
+      continue;
+    }
 
     // Influence from spinning density drums inside the same silo chamber
     const firstDrum = p.siloIndex * 2;
@@ -516,11 +607,15 @@ function updateOreParticles(dt) {
         p.vy += ty * swirlForce * dt;
         p.spin += d.vel * 1.4 * falloff * dt;
 
-        // Centrifugal push when drum spins rapidly
+        // Centrifugal push when drum spins rapidly + trigger separation
         if (Math.abs(d.vel) > 1.0) {
           const push = Math.min(180, Math.abs(d.vel) * 32) * falloff;
           p.vx += (dx / dist) * push * dt;
           p.vy += (dy / dist) * push * dt;
+
+          if (Math.abs(d.vel) > 1.6 && Math.random() < dt * 0.9) {
+            p.separated = true;
+          }
         }
       }
     }
@@ -773,7 +868,10 @@ function drawFactoryEnvironment() {
     ctx.strokeRect(wx, wy, 18, wh);
   }
 
-  // Mixed ore particles inside the silo chambers
+  // Outer color-coded collector rings
+  drawCollectorRings();
+
+  // Mixed ore particles inside the silo chambers & streaming to collectors
   drawOreParticles();
 
   // Circular rotatable density drums inside the silo chambers
