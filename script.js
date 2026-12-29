@@ -495,6 +495,47 @@ SILO_CHAMBERS.forEach((s, siloIndex) => {
 function updateOreParticles(dt) {
   for (const p of oreParticles) {
     const s = SILO_CHAMBERS[p.siloIndex];
+
+    // Influence from spinning density drums inside the same silo chamber
+    const firstDrum = p.siloIndex * 2;
+    for (let di = firstDrum; di < firstDrum + 2; di++) {
+      const d = densityDrums[di];
+      if (!d) continue;
+      const dx = p.x - d.x;
+      const dy = p.y - d.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const influenceRadius = d.r + 34;
+
+      if (dist < influenceRadius) {
+        const falloff = 1 - dist / influenceRadius;
+        const tx = -dy / dist; // tangent vector for swirl
+        const ty = dx / dist;
+        const swirlForce = d.vel * 95 * falloff;
+
+        p.vx += tx * swirlForce * dt;
+        p.vy += ty * swirlForce * dt;
+        p.spin += d.vel * 1.4 * falloff * dt;
+
+        // Centrifugal push when drum spins rapidly
+        if (Math.abs(d.vel) > 1.0) {
+          const push = Math.min(180, Math.abs(d.vel) * 32) * falloff;
+          p.vx += (dx / dist) * push * dt;
+          p.vy += (dy / dist) * push * dt;
+        }
+      }
+    }
+
+    // Clamp max speed & apply light air drag so motion stays natural
+    const speed = Math.hypot(p.vx, p.vy);
+    if (speed > 135) {
+      p.vx = (p.vx / speed) * 135;
+      p.vy = (p.vy / speed) * 135;
+    }
+    const drag = Math.pow(0.82, dt);
+    p.vx *= drag;
+    p.vy *= drag;
+    p.spin *= Math.pow(0.86, dt);
+
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     p.angle += p.spin * dt;
@@ -502,17 +543,17 @@ function updateOreParticles(dt) {
     const pad = p.size + 4;
     if (p.x < s.x + pad) {
       p.x = s.x + pad;
-      p.vx = Math.abs(p.vx);
+      p.vx = Math.abs(p.vx) * 0.85;
     } else if (p.x > s.x + s.w - pad) {
       p.x = s.x + s.w - pad;
-      p.vx = -Math.abs(p.vx);
+      p.vx = -Math.abs(p.vx) * 0.85;
     }
     if (p.y < s.y + pad + 6) {
       p.y = s.y + pad + 6;
-      p.vy = Math.abs(p.vy);
+      p.vy = Math.abs(p.vy) * 0.85;
     } else if (p.y > s.y + s.h - pad) {
       p.y = s.y + s.h - pad;
-      p.vy = -Math.abs(p.vy);
+      p.vy = -Math.abs(p.vy) * 0.85;
     }
   }
 }
