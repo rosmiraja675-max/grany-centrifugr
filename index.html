@@ -183,6 +183,22 @@
           <p class="hint">Shift ore between Chute A &amp; B to prevent overload!</p>
         </section>
 
+        <section class="panel-block">
+          <h3>Flow &amp; Speed</h3>
+          <label class="slider-row">
+            <span>Drum Speed: <strong id="drumSpeedVal">1.0×</strong></span>
+            <input id="drumSpeedSlider" type="range" min="0.2" max="2.5" step="0.1" value="1.0" />
+          </label>
+          <label class="slider-row">
+            <span>Ore Flow: <strong id="oreFlowVal">1.0×</strong></span>
+            <input id="oreFlowSlider" type="range" min="0" max="2.5" step="0.1" value="1.0" />
+          </label>
+          <div class="spin-controls">
+            <button id="flowToggleBtn" class="btn">Pause Flow</button>
+            <button id="clearHoppersBtn" class="btn accent">Clear Clogs</button>
+          </div>
+        </section>
+
         <section class="panel-block slot-inspector" id="slotInspector">
           <h3>Selected Slot</h3>
           <p class="hint" id="inspectorText">Click a slot on the ring to build or upgrade.</p>

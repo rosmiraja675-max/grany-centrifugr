@@ -363,6 +363,25 @@ canvas {
   text-align: center;
 }
 
+.slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+
+.slider-row strong {
+  color: var(--gold);
+}
+
+.slider-row input[type="range"] {
+  width: 100%;
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+
 .inspector-actions {
   display: flex;
   flex-direction: column;

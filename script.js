@@ -117,6 +117,12 @@ const balanceStatus = document.getElementById("balanceStatus");
 const routeABtn = document.getElementById("routeABtn");
 const routeAutoBtn = document.getElementById("routeAutoBtn");
 const routeBBtn = document.getElementById("routeBBtn");
+const drumSpeedSlider = document.getElementById("drumSpeedSlider");
+const drumSpeedVal = document.getElementById("drumSpeedVal");
+const oreFlowSlider = document.getElementById("oreFlowSlider");
+const oreFlowVal = document.getElementById("oreFlowVal");
+const flowToggleBtn = document.getElementById("flowToggleBtn");
+const clearHoppersBtn = document.getElementById("clearHoppersBtn");
 const inspectorText = document.getElementById("inspectorText");
 const inspectorActions = document.getElementById("inspectorActions");
 const upgradeBtn = document.getElementById("upgradeBtn");
@@ -609,6 +615,9 @@ const OUTPUT_CHUTES = {
 const routedOres = [];
 let chuteRouteMode = "AUTO"; // "A", "AUTO", or "B"
 let routeToggle = 0;
+let drumSpeedMult = 1.0;
+let oreFlowMult = 1.0;
+let flowPaused = false;
 
 function setRouteMode(mode) {
   chuteRouteMode = mode;
@@ -1417,17 +1426,19 @@ function loop(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
   envTime += dt;
-  updateOreParticles(dt);
-  updateAugerHoppers(dt);
-  updateRoutedOres(dt);
+  if (!flowPaused) {
+    updateOreParticles(dt * oreFlowMult);
+    updateAugerHoppers(dt * Math.max(0.25, oreFlowMult));
+    updateRoutedOres(dt * oreFlowMult);
+  }
   for (let i = 0; i < densityDrums.length; i++) {
     const d = densityDrums[i];
     if (i === activeDrumIndex && (drumKeys.ccw || drumKeys.cw)) {
       const dir = (drumKeys.cw ? 1 : 0) - (drumKeys.ccw ? 1 : 0);
-      d.angle += dir * 3.8 * dt;
-      d.vel = dir * 1.6;
+      d.angle += dir * 3.8 * drumSpeedMult * dt;
+      d.vel = dir * 1.6 * drumSpeedMult;
     } else if (!draggingDrum || i !== activeDrumIndex) {
-      d.angle += d.vel * dt;
+      d.angle += d.vel * drumSpeedMult * dt;
       // Gently damp high click-spins back to a slow idle turn
       if (Math.abs(d.vel) > 0.45) {
         d.vel *= Math.pow(0.28, dt);
@@ -1612,6 +1623,31 @@ drumCWBtn.addEventListener("mouseleave", () => (drumKeys.cw = false));
 routeABtn.addEventListener("click", () => setRouteMode("A"));
 routeAutoBtn.addEventListener("click", () => setRouteMode("AUTO"));
 routeBBtn.addEventListener("click", () => setRouteMode("B"));
+
+drumSpeedSlider.addEventListener("input", () => {
+  drumSpeedMult = Number(drumSpeedSlider.value);
+  drumSpeedVal.textContent = `${drumSpeedMult.toFixed(1)}×`;
+});
+
+oreFlowSlider.addEventListener("input", () => {
+  oreFlowMult = Number(oreFlowSlider.value);
+  oreFlowVal.textContent = `${oreFlowMult.toFixed(1)}×`;
+});
+
+flowToggleBtn.addEventListener("click", () => {
+  flowPaused = !flowPaused;
+  flowToggleBtn.textContent = flowPaused ? "Resume Flow" : "Pause Flow";
+  flowToggleBtn.classList.toggle("primary", flowPaused);
+});
+
+clearHoppersBtn.addEventListener("click", () => {
+  for (const h of AUGER_HOPPERS) {
+    h.clogged = false;
+    h.clogTimer = 0;
+    h.load = 0;
+    spawnParticles(h.x, h.y, "#52d1a0", 8, 90);
+  }
+});
 
 window.addEventListener("keydown", (e) => {
   if (e.key === "z" || e.key === "Z") setRouteMode("A");
