@@ -125,6 +125,8 @@ const oreFlowSlider = document.getElementById("oreFlowSlider");
 const oreFlowVal = document.getElementById("oreFlowVal");
 const flowToggleBtn = document.getElementById("flowToggleBtn");
 const clearHoppersBtn = document.getElementById("clearHoppersBtn");
+const stageStatus = document.getElementById("stageStatus");
+const stageBtns = document.querySelectorAll(".stage-btn");
 const objSeparate = document.getElementById("objSeparate");
 const objBalance = document.getElementById("objBalance");
 const objHoppers = document.getElementById("objHoppers");
@@ -684,9 +686,38 @@ function updateEnergyUI() {
   energyFill.style.width = `${Math.max(0, Math.min(100, (drumEnergy / DRUM_MAX_ENERGY) * 100))}%`;
 }
 
+// 5 Progressive Stages (unlock next stage on completion)
+let currentStage = 1;
+let maxUnlockedStage = 1;
+const STAGE_TARGETS = [0, 15, 30, 50, 75, 105];
+
+function updateStageUI() {
+  stageStatus.textContent = `Stage ${currentStage} / 5 (Unlocked: ${maxUnlockedStage})`;
+  stageBtns.forEach((btn) => {
+    const s = Number(btn.dataset.stage);
+    const unlocked = s <= maxUnlockedStage;
+    btn.disabled = !unlocked;
+    btn.textContent = unlocked ? `${s}` : `🔒${s}`;
+    btn.classList.toggle("primary", s === currentStage);
+  });
+}
+
+function selectStage(stageNum) {
+  if (stageNum < 1 || stageNum > maxUnlockedStage || stageNum > 5) return;
+  currentStage = stageNum;
+  state.wave = stageNum;
+  state.waveActive = false;
+  state.spawnQueue = [];
+  state.enemies = [];
+  applyWaveChallenge();
+  startWave();
+  updateStageUI();
+  updateHUD();
+}
+
 function updateObjectivesUI() {
   const totalSeparated = COLLECTOR_RINGS.reduce((sum, c) => sum + c.count, 0);
-  const sepTarget = 15 + state.wave * 5;
+  const sepTarget = STAGE_TARGETS[currentStage] || 15 + state.wave * 5;
   const sepDone = totalSeparated >= sepTarget;
   objSeparate.textContent = sepDone
     ? `✓ Separate Ores: ${totalSeparated} / ${sepTarget}`
@@ -708,6 +739,14 @@ function updateObjectivesUI() {
     ? `⚠ Hoppers: ${cloggedCount} CLOGGED`
     : "✓ Hoppers: CLEAR";
   objHoppers.style.borderColor = cloggedCount === 0 ? "#52d1a0" : "#ef4444";
+
+  // Unlock next stage when current stage objectives are completed
+  if (sepDone && balanced && cloggedCount === 0 && currentStage < 5 && maxUnlockedStage <= currentStage) {
+    maxUnlockedStage = currentStage + 1;
+    state.coins += 50;
+    spawnParticles(CX, CY, "#52d1a0", 24, 180);
+    updateStageUI();
+  }
 }
 
 function setRouteMode(mode) {
@@ -1781,6 +1820,12 @@ drumCWBtn.addEventListener("mousedown", () => {
 });
 drumCWBtn.addEventListener("mouseup", () => (drumKeys.cw = false));
 drumCWBtn.addEventListener("mouseleave", () => (drumKeys.cw = false));
+
+stageBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    selectStage(Number(btn.dataset.stage));
+  });
+});
 
 routeABtn.addEventListener("click", () => setRouteMode("A"));
 routeAutoBtn.addEventListener("click", () => setRouteMode("AUTO"));

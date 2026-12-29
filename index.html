@@ -108,6 +108,18 @@
 
       <aside class="panel">
         <section class="panel-block">
+          <h3>Stages</h3>
+          <div class="drum-status" id="stageStatus">Stage 1 / 5 (Unlocked: 1)</div>
+          <div class="spin-controls" style="grid-template-columns: repeat(5, 1fr);" id="stageButtons">
+            <button class="btn primary stage-btn" data-stage="1">1</button>
+            <button class="btn stage-btn" data-stage="2" disabled>🔒2</button>
+            <button class="btn stage-btn" data-stage="3" disabled>🔒3</button>
+            <button class="btn stage-btn" data-stage="4" disabled>🔒4</button>
+            <button class="btn stage-btn" data-stage="5" disabled>🔒5</button>
+          </div>
+        </section>
+
+        <section class="panel-block">
           <h3>Objectives</h3>
           <div class="drum-status" id="objSeparate">Separate Ores: 0 / 20</div>
           <div class="drum-status" id="objBalance">Balance Chutes: OK (Δ 0)</div>
