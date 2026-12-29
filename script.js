@@ -105,7 +105,76 @@ const hudChutesEl = document.getElementById("hudChutes");
 const hudHoppersEl = document.getElementById("hudHoppers");
 const waveBtn = document.getElementById("waveBtn");
 const pauseBtn = document.getElementById("pauseBtn");
+const muteBtn = document.getElementById("muteBtn");
 const startBtn = document.getElementById("startBtn");
+
+// Lightweight Web Audio API industrial machinery sound effects
+let audioCtx = null;
+let soundEnabled = true;
+
+function playSfx(type) {
+  if (!soundEnabled) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    if (type === "spin") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(160, now);
+      osc.frequency.exponentialRampToValueAtTime(280, now + 0.08);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+      osc.start(now);
+      osc.stop(now + 0.11);
+    } else if (type === "collect") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(760, now + 0.06);
+      gain.gain.setValueAtTime(0.035, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      osc.start(now);
+      osc.stop(now + 0.09);
+    } else if (type === "switch") {
+      osc.type = "square";
+      osc.frequency.setValueAtTime(300, now);
+      gain.gain.setValueAtTime(0.03, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+      osc.start(now);
+      osc.stop(now + 0.06);
+    } else if (type === "warn") {
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(135, now);
+      osc.frequency.linearRampToValueAtTime(95, now + 0.18);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.start(now);
+      osc.stop(now + 0.23);
+    } else if (type === "win") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.setValueAtTime(554, now + 0.12);
+      osc.frequency.setValueAtTime(659, now + 0.24);
+      gain.gain.setValueAtTime(0.07, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+      osc.start(now);
+      osc.stop(now + 0.46);
+    }
+  } catch {
+    // Ignore audio errors if blocked by browser policy
+  }
+}
+
+if (muteBtn) {
+  muteBtn.addEventListener("click", () => {
+    soundEnabled = !soundEnabled;
+    muteBtn.textContent = soundEnabled ? "Sound: ON" : "Sound: OFF";
+  });
+}
 const overlay = document.getElementById("overlay");
 const overlayTitle = document.getElementById("overlayTitle");
 const overlayText = document.getElementById("overlayText");
@@ -393,6 +462,7 @@ function winGame() {
   overlayText.textContent = `You completed all objectives across Stage ${currentStage} with a score of ${state.score}!`;
   startBtn.textContent = "Play Again";
   overlay.classList.remove("hidden");
+  playSfx("win");
   updateHUD();
 }
 
@@ -405,6 +475,7 @@ function endGame(reason) {
     : `You reached Wave ${state.wave} with a score of ${state.score}. Give the centrifuge another spin!`;
   startBtn.textContent = "Play Again";
   overlay.classList.remove("hidden");
+  playSfx("warn");
   updateHUD();
 }
 
@@ -833,6 +904,7 @@ function updateObjectivesUI() {
 
 function setRouteMode(mode) {
   chuteRouteMode = mode;
+  playSfx("switch");
   routeABtn.classList.toggle("primary", mode === "A");
   routeAutoBtn.classList.toggle("primary", mode === "AUTO");
   routeBBtn.classList.toggle("primary", mode === "B");
@@ -1045,6 +1117,7 @@ function updateOreParticles(dt) {
           // Score: correct ore separation + efficient energy usage bonus
           const energyBonus = drumEnergy >= 50 ? 5 : 0;
           state.score += 10 + energyBonus;
+          playSfx("collect");
           const chuteKey = chooseTargetChuteKey();
           routedOres.push({
             sx: collector.x,
